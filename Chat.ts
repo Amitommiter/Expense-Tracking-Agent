@@ -2,6 +2,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { OpenRouter } from "@openrouter/sdk";
 import "dotenv/config";
+import * as readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
 
 // // let item: string = "Bus Ticket";
 // // let amount: number = 300;
@@ -69,15 +71,45 @@ import "dotenv/config";
 // saveExpense();
 
 // console.log(finalTotal);
-
 const apiKey = process.env.GEMINI_API_KEY;
-async function callGemini() {
-  let ai = new GoogleGenAI({});
+let ai = new GoogleGenAI({});
+interface context {
+  question : string,
+  history : Array<string>,
+}
+let History : context = {
+  question: "",
+  history:[],
+}
+async function callGemini(questions: string) {
+  History.question = questions
   let interaction = await ai.interactions.create({
     model: "gemini-3.5-flash",
-    input: "my recent interview is taken by misha ",
-    store : false,
+    input: JSON.stringify(History),
   });
-  console.log(interaction);
+  History.history.push(interaction.output_text ?? "");
+  console.log(interaction.output_text);
 }
-callGemini();
+async function chatting() {
+  let rl = readline.createInterface({ input, output });
+  while (true) {
+    let questions = await rl.question("What do you want to ask  ");
+    if (questions == "Stop") {
+      break;
+    }
+    await callGemini(questions);
+  }
+  rl.close();
+}
+  chatting();
+
+// type priority = "low " | "medium" | "high";
+// interface task {
+//   title: string;
+//   priority: priority;
+//   note?: String;
+// }
+// let result: task = {
+//   title: "Running",
+//   priority: "medium",
+// };
