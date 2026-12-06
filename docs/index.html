@@ -54,7 +54,7 @@
         SendMessage.disabled = true;
 
         try {
-          let res = await fetch("/chat", {
+          let res = await fetch("https://expense-tracking-agent.onrender.com/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question }),
@@ -69,7 +69,7 @@
         } catch (err) {
           addMessage("Error", "Could not reach the local server.");
         } finally {
-          sendMessage.disabled = false;
+          SendMessage.disabled = false;
           messageInput.focus();
         }
       }

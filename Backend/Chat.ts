@@ -6,6 +6,7 @@ import "dotenv/config";
 // import { stdin as input, stdout as output } from "node:process";
 import express from "express";
 import { Request, Response } from "express";
+import cors from "cors";
 
 // // let item: string = "Bus Ticket";
 // // let amount: number = 300;
@@ -76,6 +77,7 @@ import { Request, Response } from "express";
 
 let app = express();
 
+app.use(cors());
 app.use(express.static("frontend"));
 app.use(express.json());
 const apiKey = process.env.GEMINI_API_KEY;
