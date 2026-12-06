@@ -2,8 +2,12 @@
 import { GoogleGenAI } from "@google/genai";
 import { OpenRouter } from "@openrouter/sdk";
 import "dotenv/config";
-import * as readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+// import * as readline from "node:readline/promises";
+// import { stdin as input, stdout as output } from "node:process";
+import express from "express";
+import { Request, Response } from "express";
+
+
 
 // // let item: string = "Bus Ticket";
 // // let amount: number = 300;
@@ -71,37 +75,60 @@ import { stdin as input, stdout as output } from "node:process";
 // saveExpense();
 
 // console.log(finalTotal);
+
+let app = express();
+
+app.use(express.static("frontend"));
+app.use(express.json());
 const apiKey = process.env.GEMINI_API_KEY;
 let ai = new GoogleGenAI({});
-interface context {
-  question : string,
-  history : Array<string>,
-}
-let History : context = {
-  question: "",
-  history:[],
-}
-async function callGemini(questions: string) {
-  History.question = questions
+// interface context {
+//   question : string,
+//   history : Array<string>,
+// }
+// let History : context = {
+//   question: "",
+//   history:[],
+// }
+
+let lastInteraction_id: string | undefined = undefined; 
+async function callGemini(questions: string): Promise<string> {
+  // History.question = questions
   let interaction = await ai.interactions.create({
-    model: "gemini-3.5-flash",
-    input: JSON.stringify(History),
+    model: "gemini-3.1-flash-lite",
+    input: questions,
+    previous_interaction_id: lastInteraction_id,
   });
-  History.history.push(interaction.output_text ?? "");
-  console.log(interaction.output_text);
+  // History.history.push(interaction.output_text ?? "");
+  lastInteraction_id = interaction.id ;
+  let output: string = interaction.output_text ?? "";
+  return output;
 }
-async function chatting() {
-  let rl = readline.createInterface({ input, output });
-  while (true) {
-    let questions = await rl.question("What do you want to ask  ");
-    if (questions == "Stop") {
-      break;
-    }
-    await callGemini(questions);
+
+app.post("/chat", async(req: Request , res: Response)=>{
+   let question  = req.body.question ?? "";
+   if (question.trim() === "") {
+    res.status(400).json({ error: "Question cannot be empty." });
+    return;
   }
-  rl.close();
-}
-  chatting();
+    let reply = await callGemini(question);
+    res.json({ reply });
+});
+app.listen(3000, () => {
+  console.log(`Server running at http://localhost:3000`);
+});
+// async function chatting() {
+//   let rl = readline.createInterface({ input, output });
+//   while (true) {
+//     let questions = await rl.question("What do you want to ask  ");
+//     if (questions == "Stop") {
+//       break;
+//     }
+//     await callGemini(questions);
+//   }
+//   rl.close();
+// }
+//   chatting();
 
 // type priority = "low " | "medium" | "high";
 // interface task {

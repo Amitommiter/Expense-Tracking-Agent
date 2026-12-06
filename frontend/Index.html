@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>This Is chat bot</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        max-width: 400px;
+        margin: 100px auto;
+        padding: 0 16px;
+      }
+      #chatBox {
+        border: 1px solid #ccc;
+        height: 350px;
+        padding: 12px;
+        overflow-y: auto;
+        margin-bottom: 12px;
+      }
+      #messageInput {
+        width: 60%;
+        padding: 8px;
+      }
+      #SendMessage {
+        width: 18%;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Gemini Chat Bot</h2>
+    <div id="chatBox"></div>
+    <input id="messageInput" type="text" placeholder="Ask something " />
+    <button id="SendMessage">send</button>
+    <script>
+      let chatBox = document.getElementById("chatBox");
+      let messageInput = document.getElementById("messageInput");
+      let SendMessage = document.getElementById("SendMessage");
+
+      function addMessage(sender, text) {
+        let p = document.createElement("p");
+        p.textContent = `${sender}: ${text}`;
+        chatBox.appendChild(p);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+
+      async function sendMessage() {
+        let question = messageInput.value.trim();
+        if (question === "") {
+          return;
+        }
+        addMessage("you", question);
+        messageInput.value = "";
+        SendMessage.disabled = true;
+
+        try {
+          let res = await fetch("/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question }),
+          });
+
+          let data = await res.json();
+          if (res.ok) {
+            addMessage("Akasbani :", data.reply);
+          } else {
+            addMessage("Error", data.error || "Something went wrong.");
+          }
+        } catch (err) {
+          addMessage("Error", "Could not reach the local server.");
+        } finally {
+          sendMessage.disabled = false;
+          messageInput.focus();
+        }
+      }
+      SendMessage.addEventListener("click",sendMessage);
+      messageInput.addEventListener("keydown", (event)=>{
+            if(event.key === "Enter"){
+                sendMessage();
+            }
+      });
+    </script>
+  </body>
+</html>
