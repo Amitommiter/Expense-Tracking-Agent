@@ -41,11 +41,11 @@
       let messageInput = document.getElementById("messageInput");
       let SendMessage = document.getElementById("SendMessage");
 
-      supabaseClient.auth.getSession().then(({ data }) => {
-        if (!data.session) {
-          window.location.href = AUTH_PAGE_URL;
-        }
-      });
+      // supabaseClient.auth.getSession().then(({ data }) => {
+      //   if (!data.session) {
+      //     window.location.href = AUTH_PAGE_URL;
+      //   }
+      // });
 
       function addMessage(sender, text) {
         let p = document.createElement("p");
