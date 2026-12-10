@@ -1,13 +1,11 @@
 // import fs from "fs"
 import { GoogleGenAI } from "@google/genai";
-import { OpenRouter } from "@openrouter/sdk";
 import "dotenv/config";
 // import * as readline from "node:readline/promises";
 // import { stdin as input, stdout as output } from "node:process";
 import express from "express";
-import { Request, Response , NextFunction} from "express";
+import { Request, Response } from "express";
 import cors from "cors";
-import { createClient } from "@supabase/supabase-js";
 import { requireAuth, AuthenticatedRequest } from "./Authentication";
 
 // // let item: string = "Bus Ticket";
@@ -84,9 +82,8 @@ app.use(cors({
   allowedHeaders: ["Content-Type", "Authorization"],
 })
 );
-app.use(express.static("frontend"));
+app.use(express.static("docs"));
 app.use(express.json());
-const apiKey = process.env.GEMINI_API_KEY;
 let ai = new GoogleGenAI({});
 let port: number = Number(process.env.PORT) || 50001;
 
@@ -113,15 +110,24 @@ async function callGemini(questions: string): Promise<string> {
   return output;
 }
 
-app.post("https://expense-tracking-agent.onrender.com/chat", async (req: Request, res: Response) => {
-  let question = req.body.question ?? "";
-  if (question.trim() === "") {
-    res.status(400).json({ error: "Question cannot be empty." });
-    return;
+app.post(
+  "/chat",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    let question = req.body.question ?? "";
+    if (question.trim() === "") {
+      res.status(400).json({ error: "Question cannot be empty." });
+      return;
+    }
+    try {
+      let reply = await callGemini(question);
+      res.json({ reply });
+    } catch (err) {
+      console.error("Gemini error:", err);
+      res.status(500).json({ error: "Failed to generate reply." });
+    }
   }
-  let reply = await callGemini(question);
-  res.json({ reply });
-});
+);
 app.listen(port, "0.0.0.0", () => {
   console.log(`Server running on port ${port}`);
 });
