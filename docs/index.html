@@ -33,7 +33,7 @@
     <input id="messageInput" type="text" placeholder="Ask something " />
     <button id="SendMessage">send</button>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script type = "module" src="./authentication.js"></script>
+    <script src="./authentication.js"></script>
     <script>
       const BACKEND_URL = "https://expense-tracking-agent.onrender.com";
       const AUTH_PAGE_URL = "./authentication.html";
@@ -41,12 +41,7 @@
       let messageInput = document.getElementById("messageInput");
       let SendMessage = document.getElementById("SendMessage");
 
-      // supabaseClient.auth.getSession().then(({ data }) => {
-      //   if (!data.session) {
-      //     window.location.href = AUTH_PAGE_URL;
-      //   }
-      // });
-
+      
       function addMessage(sender, text) {
         let p = document.createElement("p");
         p.textContent = `${sender}: ${text}`;
@@ -79,14 +74,22 @@
             body: JSON.stringify({ question }),
           });
 
-          let data = await res.json();
+          let rawText = await res.text();
+          let data = {};
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch (_) {}
+
           if (res.ok) {
             addMessage("Akasbani :", data.reply);
           } else {
-            addMessage("Error", data.error || "Something went wrong.");
+            addMessage(
+              "Error",
+              data.error || `Request failed (${res.status}).`
+            );
           }
         } catch (err) {
-          addMessage("Error", "Could not reach the local server.");
+          addMessage("Error", "Could not reach the server.");
         } finally {
           SendMessage.disabled = false;
           messageInput.focus();
