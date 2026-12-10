@@ -32,10 +32,20 @@
     <div id="chatBox"></div>
     <input id="messageInput" type="text" placeholder="Ask something " />
     <button id="SendMessage">send</button>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="./auth.js"></script>
     <script>
+      const BACKEND_URL = "https://expense-tracking-agent.onrender.com";
+      const AUTH_PAGE_URL = "./authentication.html";
       let chatBox = document.getElementById("chatBox");
       let messageInput = document.getElementById("messageInput");
       let SendMessage = document.getElementById("SendMessage");
+
+      supabaseClient.auth.getSession().then(({ data }) => {
+        if (!data.session) {
+          window.location.href = AUTH_PAGE_URL;
+        }
+      });
 
       function addMessage(sender, text) {
         let p = document.createElement("p");
@@ -49,14 +59,23 @@
         if (question === "") {
           return;
         }
+        const token = await getAccessToken();
+        if (!token) {
+          addMessage("Error", "Not signed in. Redirecting to login...");
+          window.location.href = AUTH_PAGE_URL;
+          return;
+        }
         addMessage("you", question);
         messageInput.value = "";
         SendMessage.disabled = true;
 
         try {
-          let res = await fetch("https://expense-tracking-agent.onrender.com/chat", {
+          let res = await fetch(`${BACKEND_URL}/chat`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
             body: JSON.stringify({ question }),
           });
 
@@ -73,11 +92,11 @@
           messageInput.focus();
         }
       }
-      SendMessage.addEventListener("click",sendMessage);
-      messageInput.addEventListener("keydown", (event)=>{
-            if(event.key === "Enter"){
-                sendMessage();
-            }
+      SendMessage.addEventListener("click", sendMessage);
+      messageInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          sendMessage();
+        }
       });
     </script>
   </body>

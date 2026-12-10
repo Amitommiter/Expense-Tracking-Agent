@@ -5,8 +5,10 @@ import "dotenv/config";
 // import * as readline from "node:readline/promises";
 // import { stdin as input, stdout as output } from "node:process";
 import express from "express";
-import { Request, Response } from "express";
+import { Request, Response , NextFunction} from "express";
 import cors from "cors";
+import { createClient } from "@supabase/supabase-js";
+import { requireAuth, AuthenticatedRequest } from "./Authentication";
 
 // // let item: string = "Bus Ticket";
 // // let amount: number = 300;
@@ -77,12 +79,16 @@ import cors from "cors";
 
 let app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: true,
+  allowedHeaders: ["Content-Type", "Authorization"],
+})
+);
 app.use(express.static("frontend"));
 app.use(express.json());
 const apiKey = process.env.GEMINI_API_KEY;
 let ai = new GoogleGenAI({});
-let port: number = Number(process.env.PORT) || 3000;
+let port: number = Number(process.env.PORT) || 50001;
 
 // interface context {
 //   question : string,
