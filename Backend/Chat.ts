@@ -113,7 +113,7 @@ async function callGemini(questions: string): Promise<string> {
   return output;
 }
 
-app.post("/chat", async (req: Request, res: Response) => {
+app.post("https://expense-tracking-agent.onrender.com/chat", async (req: Request, res: Response) => {
   let question = req.body.question ?? "";
   if (question.trim() === "") {
     res.status(400).json({ error: "Question cannot be empty." });

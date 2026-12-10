@@ -59,7 +59,7 @@
         if (question === "") {
           return;
         }
-        const token = await getAccessToken();
+        const token =  await getAccessToken();
         if (!token) {
           addMessage("Error", "Not signed in. Redirecting to login...");
           window.location.href = AUTH_PAGE_URL;
