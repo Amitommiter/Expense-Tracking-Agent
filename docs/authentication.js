@@ -96,7 +96,7 @@ async function getAccessToken() {
 
 const token = await getAccessToken();
 if (token) {
-    const response = await fetch(`${BACKEND_URL}${path}`, {
+    const response = await fetch(`${BACKEND_URL}/path`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
