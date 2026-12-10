@@ -5,8 +5,8 @@ let supabaseClient = window.supabase.createClient(
   NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 );
-const BACKEND_URL ="https://expense-tracking-agent.onrender.com";
 const signupForm = document.getElementById("Signup");
+const signinForm = document.getElementById("Signin");
 const authStatus = document.getElementById("auth-status");
 const googlelogin = document.getElementById("google-login");
 const logoutBtn = document.getElementById("logout");
@@ -48,12 +48,38 @@ async function handleSignup(event) {
     return;
   }
   if (data.session) {
-    authStatus.textContent = "Signed up and logged in!";
-  } else {
+    if (authStatus) {
+      authStatus.textContent = "Signed up and logged in!";
+    }
+    window.location.href = "./index.html";
+  } else if (authStatus) {
     authStatus.textContent = "Sign-up successful! Check your email to confirm.";
   }
 }
 signupForm?.addEventListener("submit", handleSignup);
+
+async function handleSignin(event) {
+  event.preventDefault();
+  const email = document.getElementById("signin-email").value.trim();
+  const password = document.getElementById("signin-password").value;
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (error) {
+    if (authStatus) {
+      authStatus.textContent = `Sign-in failed: ${error.message}`;
+    }
+    return;
+  }
+  if (data.session) {
+    if (authStatus) {
+      authStatus.textContent = "Signed in!";
+    }
+    window.location.href = "./index.html";
+  }
+}
+signinForm?.addEventListener("submit", handleSignin);
 
 
 
@@ -86,19 +112,26 @@ function updateAuthUI(session) {
 }
 
 async function getAccessToken() {
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (error) {
-        console.error("Failed to get session:", error.message);
-        return null;
-      }
-      return data.session?.access_token ?? null;
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) {
+    console.error("Failed to get session:", error.message);
+    return null;
+  }
+  return data.session?.access_token ?? null;
 }
 
-const token = await getAccessToken();
-if (token) {
-    const response = await fetch(`${BACKEND_URL}/path`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
+const isAuthPage = Boolean(signupForm || signinForm);
+const hasOAuthParams =
+  window.location.hash.includes("access_token") ||
+  new URLSearchParams(window.location.search).has("code");
+
+supabaseClient.auth.getSession().then(({ data }) => {
+  updateAuthUI(data.session);
+});
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  updateAuthUI(session);
+  if (event === "SIGNED_IN" && session && isAuthPage && hasOAuthParams) {
+    window.location.href = "./index.html";
   }
+});
