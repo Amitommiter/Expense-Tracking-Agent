@@ -6,6 +6,11 @@ let supabaseClient = window.supabase.createClient(
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 );
 const signupForm = document.getElementById("Signup");
+const AUTH_API_BASE =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1"
+    ? ""
+    : "https://expense-tracking-agent.onrender.com";
 const authStatus = document.getElementById("auth-status");
 const googlelogin = document.getElementById("google-login");
 const logoutBtn = document.getElementById("logout");
@@ -14,12 +19,34 @@ const normalEmailPanel = document.getElementById("NormalEmail");
 const userPanel = document.getElementById("user-panel");
 const userEmailText = document.getElementById("user-email");
 
+let oauthPollTimer = null;
+
 async function signInWithGoogle() {
-  authStatus.textContent = "Redirecting to Google...";
+  if (authStatus) {
+    authStatus.textContent = "Opening Google sign-in...";
+  }
+
+  const width = 500;
+  const height = 650;
+  const left = Math.max(
+    0,
+    Math.round(window.screenX + (window.outerWidth - width) / 2)
+  );
+  const top = Math.max(
+    0,
+    Math.round(window.screenY + (window.outerHeight - height) / 2)
+  );
+  const popup = window.open(
+    "",
+    "google-oauth",
+    `width=${width},height=${height},left=${left},top=${top}`
+  );
+
   const { data, error } = await supabaseClient.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo: window.location.origin + window.location.pathname,
+      skipBrowserRedirect: true,
       queryParams: {
         access_type: "offline",
         prompt: "consent",
@@ -27,9 +54,38 @@ async function signInWithGoogle() {
     },
   });
 
-  if (error) {
-    authStatus.textContent = `Google sign-in failed: ${error.message}`;
+  if (error || !data?.url) {
+    popup?.close();
+    if (authStatus) {
+      authStatus.textContent = `Google sign-in failed: ${
+        error?.message || "Could not start Google sign-in."
+      }`;
+    }
+    return;
   }
+
+  if (!popup || popup.closed) {
+    window.location.assign(data.url);
+    return;
+  }
+
+  popup.location.href = data.url;
+  if (oauthPollTimer) {
+    clearInterval(oauthPollTimer);
+  }
+  oauthPollTimer = setInterval(async () => {
+    if (!popup.closed) {
+      return;
+    }
+    clearInterval(oauthPollTimer);
+    oauthPollTimer = null;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    if (sessionData.session) {
+      completeAuthRedirect(sessionData.session);
+    } else if (authStatus) {
+      authStatus.textContent = "Google sign-in was cancelled.";
+    }
+  }, 400);
 }
 googlelogin?.addEventListener("click", signInWithGoogle);
 
@@ -38,64 +94,68 @@ async function handleSignup(event) {
   event.preventDefault();
   const email = document.getElementById("signup-email").value.trim();
   const password = document.getElementById("signup-password").value;
+  const submitBtn = signupForm?.querySelector('button[type="submit"]');
 
-  const { data: signInData, error: signInError } =
-    await supabaseClient.auth.signInWithPassword({
-      email,
-      password,
+  if (submitBtn) {
+    submitBtn.disabled = true;
+  }
+
+  try {
+    const res = await fetch(`${AUTH_API_BASE}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        password,
+        emailRedirectTo: window.location.origin + window.location.pathname,
+      }),
     });
 
-  if (!signInError && signInData.session) {
-    if (authStatus) {
-      authStatus.textContent = "Signed in!";
-    }
-    window.location.replace("./index.html");
-    return;
-  }
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch (_) {}
 
-  if (
-    signInError &&
-    signInError.message.toLowerCase().includes("email not confirmed")
-  ) {
+    if (!res.ok) {
+      if (authStatus) {
+        authStatus.textContent =
+          data.error || `Request failed (${res.status}).`;
+      }
+      return;
+    }
+
+    if (data.session) {
+      const { error: sessionError } = await supabaseClient.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
+      if (sessionError) {
+        if (authStatus) {
+          authStatus.textContent = `Failed to save session: ${sessionError.message}`;
+        }
+        return;
+      }
+      if (authStatus) {
+        authStatus.textContent = data.message || "Signed in!";
+      }
+      window.location.replace("./index.html");
+      return;
+    }
+
     if (authStatus) {
       authStatus.textContent =
-        "Please verify your email using the confirmation link sent to your inbox.";
+        data.message ||
+        "Account created! Check your email link to verify your account.";
     }
-    return;
-  }
-
-  const { data, error } = await supabaseClient.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: window.location.origin + window.location.pathname,
-    },
-  });
-
-  if (error) {
+  } catch (err) {
     if (authStatus) {
-      authStatus.textContent = `Sign-up failed: ${error.message}`;
+      authStatus.textContent = "Could not reach the server.";
     }
-    return;
-  }
-
-  if (data.session) {
-    if (authStatus) {
-      authStatus.textContent = "Signed up and logged in!";
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
     }
-    window.location.replace("./index.html");
-  } else if (
-    data.user &&
-    Array.isArray(data.user.identities) &&
-    data.user.identities.length === 0
-  ) {
-    if (authStatus) {
-      authStatus.textContent =
-        "Account already exists, but the password is incorrect (or use Continue With Google).";
-    }
-  } else if (authStatus) {
-    authStatus.textContent =
-      "Account created! Check your email link to verify your account.";
   }
 }
 signupForm?.addEventListener("submit", handleSignup);
@@ -149,16 +209,48 @@ async function getAccessToken() {
 }
 
 const isAuthPage = Boolean(signupForm);
+const isOAuthPopup = Boolean(
+  (window.opener && window.opener !== window) || window.name === "google-oauth"
+);
 
-function redirectIfAuthenticated(session) {
-  if (session && isAuthPage) {
-    window.location.replace("./index.html");
+function completeAuthRedirect(session) {
+  if (!session) {
+    return;
   }
+  if (isOAuthPopup) {
+    try {
+      window.opener?.postMessage(
+        { type: "SUPABASE_AUTH_SUCCESS" },
+        window.location.origin
+      );
+    } catch (_) {}
+    window.close();
+    return;
+  }
+  if (!isAuthPage) {
+    return;
+  }
+  if (oauthPollTimer) {
+    clearInterval(oauthPollTimer);
+    oauthPollTimer = null;
+  }
+  window.location.replace("./index.html");
 }
+
+window.addEventListener("message", async (event) => {
+  if (
+    event.origin !== window.location.origin ||
+    event.data?.type !== "SUPABASE_AUTH_SUCCESS"
+  ) {
+    return;
+  }
+  const { data } = await supabaseClient.auth.getSession();
+  completeAuthRedirect(data.session);
+});
 
 supabaseClient.auth.getSession().then(({ data }) => {
   updateAuthUI(data.session);
-  redirectIfAuthenticated(data.session);
+  completeAuthRedirect(data.session);
 });
 
 window.addEventListener("pageshow", () => {
@@ -166,13 +258,13 @@ window.addEventListener("pageshow", () => {
     return;
   }
   supabaseClient.auth.getSession().then(({ data }) => {
-    redirectIfAuthenticated(data.session);
+    completeAuthRedirect(data.session);
   });
 });
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session);
-  if (event === "SIGNED_IN" && session && isAuthPage) {
-    window.location.replace("./index.html");
+  if (event === "SIGNED_IN" && session) {
+    completeAuthRedirect(session);
   }
 });

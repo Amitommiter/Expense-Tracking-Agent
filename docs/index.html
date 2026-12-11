@@ -58,10 +58,6 @@
       supabaseClient.auth.getSession().then(({ data }) => {
         if (data.session) {
           document.getElementById("logout")?.classList.remove("hidden");
-          history.pushState(null, "", window.location.href);
-          window.addEventListener("popstate", () => {
-            history.pushState(null, "", window.location.href);
-          });
         }
       });
 
