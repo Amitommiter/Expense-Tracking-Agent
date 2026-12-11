@@ -1,10 +1,16 @@
 import { Request, Response, NextFunction, Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createRedisClient } from "redis";
+import { Ratelimit } from "@upstash/ratelimit";
+import { redis, hasUpstashEnv } from "../lib/redis";
 
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const supabaseUrl =
+  process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+const supabasePublishableKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabasePublishableKey) {
   throw new Error(
@@ -51,8 +57,20 @@ export async function requireAuth(
 const SIGNUP_WINDOW_SECONDS = 60;
 const SIGNUP_MAX_REQUESTS = 5;
 
+const signupRatelimit = hasUpstashEnv
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.fixedWindow(
+        SIGNUP_MAX_REQUESTS,
+        `${SIGNUP_WINDOW_SECONDS} s`
+      ),
+      prefix: "ratelimit:signup",
+    })
+  : null;
+
 const redisUrl = process.env.REDIS_URL;
-const redisClient = redisUrl ? createRedisClient({ url: redisUrl }) : null;
+const redisClient =
+  !signupRatelimit && redisUrl ? createRedisClient({ url: redisUrl }) : null;
 
 if (redisClient) {
   redisClient.on("error", (err) => {
@@ -61,21 +79,28 @@ if (redisClient) {
   redisClient.connect().catch((err) => {
     console.error("Failed to connect to Redis:", err);
   });
-} else {
+} else if (!signupRatelimit) {
   console.warn(
-    "REDIS_URL is not set — signupRateLimiter will use in-memory fixed-window fallback until REDIS_URL is configured."
+    "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN not set — signupRateLimiter will use in-memory fixed-window fallback until Upstash Redis is configured."
   );
 }
 
 const memoryWindows = new Map<string, { count: number; expiresAt: number }>();
 
-async function incrementFixedWindow(key: string): Promise<number> {
+async function incrementFixedWindow(
+  key: string
+): Promise<{ count: number; retryAfterSeconds: number }> {
   if (redisClient?.isReady) {
     const count = await redisClient.incr(key);
     if (count === 1) {
       await redisClient.expire(key, SIGNUP_WINDOW_SECONDS);
     }
-    return count;
+    let ttl = await redisClient.ttl(key);
+    if (ttl < 0) {
+      await redisClient.expire(key, SIGNUP_WINDOW_SECONDS);
+      ttl = SIGNUP_WINDOW_SECONDS;
+    }
+    return { count, retryAfterSeconds: ttl };
   }
 
   const now = Date.now();
@@ -86,14 +111,19 @@ async function incrementFixedWindow(key: string): Promise<number> {
   }
   const existing = memoryWindows.get(key);
   if (!existing || existing.expiresAt <= now) {
+    const expiresAt = now + SIGNUP_WINDOW_SECONDS * 1000;
     memoryWindows.set(key, {
       count: 1,
-      expiresAt: now + SIGNUP_WINDOW_SECONDS * 1000,
+      expiresAt,
     });
-    return 1;
+    return { count: 1, retryAfterSeconds: SIGNUP_WINDOW_SECONDS };
   }
   existing.count += 1;
-  return existing.count;
+  const retryAfterSeconds = Math.max(
+    1,
+    Math.ceil((existing.expiresAt - now) / 1000)
+  );
+  return { count: existing.count, retryAfterSeconds };
 }
 
 export async function signupRateLimiter(
@@ -103,20 +133,39 @@ export async function signupRateLimiter(
 ) {
   try {
     const ip = req.ip || req.socket.remoteAddress || "unknown";
-    const nowSeconds = Math.floor(Date.now() / 1000);
-    const windowId = Math.floor(nowSeconds / SIGNUP_WINDOW_SECONDS);
-    const retryAfterSeconds =
-      SIGNUP_WINDOW_SECONDS - (nowSeconds % SIGNUP_WINDOW_SECONDS);
-    const key = `rate_limit:signup:${ip}:${windowId}`;
 
-    const count = await incrementFixedWindow(key);
+    if (signupRatelimit) {
+      const { success, limit, remaining, reset } =
+        await signupRatelimit.limit(ip);
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((reset - Date.now()) / 1000)
+      );
+
+      res.setHeader("X-RateLimit-Limit", String(limit));
+      res.setHeader("X-RateLimit-Remaining", String(remaining));
+      res.setHeader("X-RateLimit-Reset", String(Math.ceil(reset / 1000)));
+
+      if (!success) {
+        res.setHeader("Retry-After", String(retryAfterSeconds));
+        return res.status(429).json({
+          error: `Too many signup requests. Try again in ${retryAfterSeconds}s.`,
+        });
+      }
+
+      return next();
+    }
+
+    const key = `rate_limit:signup:${ip}`;
+
+    const { count, retryAfterSeconds } = await incrementFixedWindow(key);
     const remaining = Math.max(0, SIGNUP_MAX_REQUESTS - count);
 
     res.setHeader("X-RateLimit-Limit", String(SIGNUP_MAX_REQUESTS));
     res.setHeader("X-RateLimit-Remaining", String(remaining));
     res.setHeader(
       "X-RateLimit-Reset",
-      String((windowId + 1) * SIGNUP_WINDOW_SECONDS)
+      String(Math.floor(Date.now() / 1000) + retryAfterSeconds)
     );
 
     if (count > SIGNUP_MAX_REQUESTS) {
