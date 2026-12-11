@@ -25,10 +25,24 @@
         width: 18%;
         padding: 8px;
       }
+      .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .hidden {
+        display: none;
+      }
+      #logout {
+        padding: 6px 12px;
+      }
     </style>
   </head>
   <body>
-    <h2>Gemini Chat Bot</h2>
+    <div class="header">
+      <h2>Gemini Chat Bot</h2>
+      <button id="logout" type="button" class="hidden">Log Out</button>
+    </div>
     <div id="chatBox"></div>
     <input id="messageInput" type="text" placeholder="Ask something " />
     <button id="SendMessage">send</button>
@@ -40,6 +54,16 @@
       let chatBox = document.getElementById("chatBox");
       let messageInput = document.getElementById("messageInput");
       let SendMessage = document.getElementById("SendMessage");
+
+      supabaseClient.auth.getSession().then(({ data }) => {
+        if (data.session) {
+          document.getElementById("logout")?.classList.remove("hidden");
+          history.pushState(null, "", window.location.href);
+          window.addEventListener("popstate", () => {
+            history.pushState(null, "", window.location.href);
+          });
+        }
+      });
 
       function addMessage(sender, text) {
         let p = document.createElement("p");
@@ -56,7 +80,7 @@
         const token =  await getAccessToken();
         if (!token) {
           addMessage("Error", "Not signed in. Redirecting to login...");
-          window.location.href = AUTH_PAGE_URL;
+          window.location.replace(AUTH_PAGE_URL);
           return;
         }
         addMessage("you", question);

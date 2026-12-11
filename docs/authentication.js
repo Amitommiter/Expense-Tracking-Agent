@@ -6,7 +6,6 @@ let supabaseClient = window.supabase.createClient(
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 );
 const signupForm = document.getElementById("Signup");
-const signinForm = document.getElementById("Signin");
 const authStatus = document.getElementById("auth-status");
 const googlelogin = document.getElementById("google-login");
 const logoutBtn = document.getElementById("logout");
@@ -39,57 +38,86 @@ async function handleSignup(event) {
   event.preventDefault();
   const email = document.getElementById("signup-email").value.trim();
   const password = document.getElementById("signup-password").value;
+
+  const { data: signInData, error: signInError } =
+    await supabaseClient.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+  if (!signInError && signInData.session) {
+    if (authStatus) {
+      authStatus.textContent = "Signed in!";
+    }
+    window.location.replace("./index.html");
+    return;
+  }
+
+  if (
+    signInError &&
+    signInError.message.toLowerCase().includes("email not confirmed")
+  ) {
+    if (authStatus) {
+      authStatus.textContent =
+        "Please verify your email using the confirmation link sent to your inbox.";
+    }
+    return;
+  }
+
   const { data, error } = await supabaseClient.auth.signUp({
     email,
     password,
+    options: {
+      emailRedirectTo: window.location.origin + window.location.pathname,
+    },
   });
+
   if (error) {
-    authStatus.textContent = `Sign-up failed: ${error.message}`;
+    if (authStatus) {
+      authStatus.textContent = `Sign-up failed: ${error.message}`;
+    }
     return;
   }
+
   if (data.session) {
     if (authStatus) {
       authStatus.textContent = "Signed up and logged in!";
     }
-    window.location.href = "./index.html";
+    window.location.replace("./index.html");
+  } else if (
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    if (authStatus) {
+      authStatus.textContent =
+        "Account already exists, but the password is incorrect (or use Continue With Google).";
+    }
   } else if (authStatus) {
-    authStatus.textContent = "Sign-up successful! Check your email to confirm.";
+    authStatus.textContent =
+      "Account created! Check your email link to verify your account.";
   }
 }
 signupForm?.addEventListener("submit", handleSignup);
-
-async function handleSignin(event) {
-  event.preventDefault();
-  const email = document.getElementById("signin-email").value.trim();
-  const password = document.getElementById("signin-password").value;
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password,
-  });
-  if (error) {
-    if (authStatus) {
-      authStatus.textContent = `Sign-in failed: ${error.message}`;
-    }
-    return;
-  }
-  if (data.session) {
-    if (authStatus) {
-      authStatus.textContent = "Signed in!";
-    }
-    window.location.href = "./index.html";
-  }
-}
-signinForm?.addEventListener("submit", handleSignin);
 
 
 
 async function handleLogout() {
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
-    authStatus.textContent = `Logout failed: ${error.message}`;
+    if (authStatus) {
+      authStatus.textContent = `Logout failed: ${error.message}`;
+    } else {
+      alert(`Logout failed: ${error.message}`);
+    }
     return;
   }
-  authStatus.textContent = "Signed out.";
+  if (authStatus) {
+    authStatus.textContent = "Signed out.";
+  }
+  if (!isAuthPage) {
+    window.location.replace("./authentication.html");
+  }
 }
 logoutBtn?.addEventListener("click", handleLogout);
 
@@ -120,18 +148,31 @@ async function getAccessToken() {
   return data.session?.access_token ?? null;
 }
 
-const isAuthPage = Boolean(signupForm || signinForm);
-const hasOAuthParams =
-  window.location.hash.includes("access_token") ||
-  new URLSearchParams(window.location.search).has("code");
+const isAuthPage = Boolean(signupForm);
+
+function redirectIfAuthenticated(session) {
+  if (session && isAuthPage) {
+    window.location.replace("./index.html");
+  }
+}
 
 supabaseClient.auth.getSession().then(({ data }) => {
   updateAuthUI(data.session);
+  redirectIfAuthenticated(data.session);
+});
+
+window.addEventListener("pageshow", () => {
+  if (!isAuthPage) {
+    return;
+  }
+  supabaseClient.auth.getSession().then(({ data }) => {
+    redirectIfAuthenticated(data.session);
+  });
 });
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session);
-  if (event === "SIGNED_IN" && session && isAuthPage && hasOAuthParams) {
-    window.location.href = "./index.html";
+  if (event === "SIGNED_IN" && session && isAuthPage) {
+    window.location.replace("./index.html");
   }
 });
