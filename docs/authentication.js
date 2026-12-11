@@ -92,12 +92,27 @@ googlelogin?.addEventListener("click", signInWithGoogle);
 
 async function handleSignup(event) {
   event.preventDefault();
+  const submitBtn = signupForm?.querySelector('button[type="submit"]');
+  if (submitBtn?.disabled) {
+    return;
+  }
+
   const email = document.getElementById("signup-email").value.trim();
   const password = document.getElementById("signup-password").value;
-  const submitBtn = signupForm?.querySelector('button[type="submit"]');
+  const btnLabel = submitBtn?.querySelector(".btn-label");
+  const defaultLabel = btnLabel?.textContent || "Continue with email";
+  let redirecting = false;
 
   if (submitBtn) {
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
+    submitBtn.setAttribute("aria-busy", "true");
+    if (btnLabel) {
+      btnLabel.textContent = "Please wait...";
+    }
+  }
+  if (authStatus) {
+    authStatus.textContent = "";
   }
 
   try {
@@ -139,6 +154,7 @@ async function handleSignup(event) {
       if (authStatus) {
         authStatus.textContent = data.message || "Signed in!";
       }
+      redirecting = true;
       window.location.replace("./index.html");
       return;
     }
@@ -153,8 +169,13 @@ async function handleSignup(event) {
       authStatus.textContent = "Could not reach the server.";
     }
   } finally {
-    if (submitBtn) {
+    if (submitBtn && !redirecting) {
       submitBtn.disabled = false;
+      submitBtn.classList.remove("is-loading");
+      submitBtn.removeAttribute("aria-busy");
+      if (btnLabel) {
+        btnLabel.textContent = defaultLabel;
+      }
     }
   }
 }

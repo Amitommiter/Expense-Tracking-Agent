@@ -9,6 +9,7 @@
         max-width: 400px;
         margin: 100px auto;
         padding: 0 16px;
+        visibility: hidden;
       }
       #chatBox {
         border: 1px solid #ccc;
@@ -55,11 +56,27 @@
       let messageInput = document.getElementById("messageInput");
       let SendMessage = document.getElementById("SendMessage");
 
-      supabaseClient.auth.getSession().then(({ data }) => {
-        if (data.session) {
-          document.getElementById("logout")?.classList.remove("hidden");
-        }
-      });
+      const hasAuthCallback =
+        window.location.hash.includes("access_token") ||
+        window.location.hash.includes("error") ||
+        new URLSearchParams(window.location.search).has("code") ||
+        new URLSearchParams(window.location.search).has("token_hash");
+
+      supabaseClient.auth
+        .getSession()
+        .then(({ data }) => {
+          if (data.session) {
+            document.body.style.visibility = "visible";
+            document.getElementById("logout")?.classList.remove("hidden");
+          } else if (!hasAuthCallback && !isOAuthPopup) {
+            window.location.replace(AUTH_PAGE_URL);
+          } else {
+            document.body.style.visibility = "visible";
+          }
+        })
+        .catch(() => {
+          window.location.replace(AUTH_PAGE_URL);
+        });
 
       function addMessage(sender, text) {
         let p = document.createElement("p");

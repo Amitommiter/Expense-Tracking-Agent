@@ -326,6 +326,37 @@
         transform: translateY(1px);
       }
 
+      .btn:disabled {
+        opacity: 0.84;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .btn.is-loading {
+        cursor: wait;
+      }
+
+      .btn-spinner {
+        display: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid rgba(28, 28, 28, 0.25);
+        border-top-color: var(--p-accent-ink);
+        animation: btnSpin 700ms linear infinite;
+        flex-shrink: 0;
+      }
+
+      .btn.is-loading .btn-spinner {
+        display: inline-block;
+      }
+
+      @keyframes btnSpin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
       .btn-primary {
         background: var(--p-accent);
         color: var(--p-accent-ink);
@@ -452,6 +483,10 @@
         .btn:active {
           transform: none;
         }
+        .btn-spinner {
+          animation: none;
+          border-style: dotted;
+        }
       }
 
       @media (forced-colors: active) {
@@ -465,6 +500,10 @@
         .btn-primary {
           background: ButtonFace;
           color: ButtonText;
+        }
+        .btn-spinner {
+          border-color: ButtonText;
+          border-top-color: transparent;
         }
         input:focus-visible,
         button:focus-visible {
@@ -583,7 +622,8 @@
               </div>
 
               <button class="btn btn-primary" type="submit">
-                Continue with email
+                <span class="btn-spinner" aria-hidden="true"></span>
+                <span class="btn-label">Continue with email</span>
               </button>
             </form>
 
