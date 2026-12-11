@@ -398,26 +398,6 @@
         background: var(--p-line);
       }
 
-      #user-panel {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-      }
-
-      .signed-in-label {
-        margin: 0;
-        font-size: 0.875rem;
-        color: var(--p-muted);
-      }
-
-      #user-email {
-        margin: 0;
-        font-family: var(--font-mono);
-        font-size: 0.9375rem;
-        color: var(--p-ink);
-        overflow-wrap: anywhere;
-      }
-
       #auth-status {
         margin: 1rem 0 0;
         min-height: 1.5rem;
@@ -654,14 +634,6 @@
                 />
               </svg>
               <span>Continue With Google</span>
-            </button>
-          </div>
-
-          <div id="user-panel" class="hidden">
-            <p class="signed-in-label">Signed in as</p>
-            <p id="user-email"></p>
-            <button id="logout" class="btn btn-secondary" type="button">
-              Log Out
             </button>
           </div>
 

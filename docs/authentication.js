@@ -15,10 +15,6 @@ const authStatus = document.getElementById("auth-status");
 const googlelogin = document.getElementById("google-login");
 const logoutBtn = document.getElementById("logout");
 
-const normalEmailPanel = document.getElementById("NormalEmail");
-const userPanel = document.getElementById("user-panel");
-const userEmailText = document.getElementById("user-email");
-
 let oauthPollTimer = null;
 
 async function signInWithGoogle() {
@@ -202,24 +198,6 @@ async function handleLogout() {
 }
 logoutBtn?.addEventListener("click", handleLogout);
 
-
-
-function updateAuthUI(session) {
-  if (session?.user) {
-    normalEmailPanel?.classList.add("hidden");
-    userPanel?.classList.remove("hidden");
-    if (userEmailText) {
-      userEmailText.textContent = session.user.email ?? "";
-    }
-  } else {
-    userPanel?.classList.add("hidden");
-    normalEmailPanel?.classList.remove("hidden");
-    if (userEmailText) {
-      userEmailText.textContent = "";
-    }
-  }
-}
-
 async function getAccessToken() {
   const { data, error } = await supabaseClient.auth.getSession();
   if (error) {
@@ -270,7 +248,6 @@ window.addEventListener("message", async (event) => {
 });
 
 supabaseClient.auth.getSession().then(({ data }) => {
-  updateAuthUI(data.session);
   completeAuthRedirect(data.session);
 });
 
@@ -284,7 +261,6 @@ window.addEventListener("pageshow", () => {
 });
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
-  updateAuthUI(session);
   if (event === "SIGNED_IN" && session) {
     completeAuthRedirect(session);
   }
