@@ -57,16 +57,17 @@ export async function requireAuth(
 const SIGNUP_WINDOW_SECONDS = 60;
 const SIGNUP_MAX_REQUESTS = 5;
 
-const signupRatelimit = hasUpstashEnv
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.fixedWindow(
-        SIGNUP_MAX_REQUESTS,
-        `${SIGNUP_WINDOW_SECONDS} s`
-      ),
-      prefix: "ratelimit:signup",
-    })
-  : null;
+const signupRatelimit =
+  hasUpstashEnv && redis
+    ? new Ratelimit({
+        redis,
+        limiter: Ratelimit.fixedWindow(
+          SIGNUP_MAX_REQUESTS,
+          `${SIGNUP_WINDOW_SECONDS} s`
+        ),
+        prefix: "ratelimit:signup",
+      })
+    : null;
 
 const redisUrl = process.env.REDIS_URL;
 const redisClient =

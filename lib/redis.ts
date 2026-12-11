@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { Redis } from "@upstash/redis";
 
 export const hasUpstashEnv = Boolean(
@@ -6,4 +7,4 @@ export const hasUpstashEnv = Boolean(
     (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN)
 );
 
-export const redis = Redis.fromEnv();
+export const redis = hasUpstashEnv ? Redis.fromEnv() : null;
