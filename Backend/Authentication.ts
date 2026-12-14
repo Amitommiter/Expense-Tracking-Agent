@@ -26,6 +26,7 @@ const supabaseAuthClient = createClient(supabaseUrl, supabasePublishableKey, {
 export interface AuthenticatedRequest extends Request {
   userId?: string;
   userEmail?: string;
+  accessToken?: string;
 }
 export async function requireAuth(
   req: AuthenticatedRequest,
@@ -47,6 +48,7 @@ export async function requireAuth(
     }
     req.userId = data.user.id;
     req.userEmail = data.user.email;
+    req.accessToken = token;
     return next();
   } catch (err) {
     console.error("Auth middleware error:", err);
@@ -267,13 +269,3 @@ authRouter.post(
     }
   }
 );
-
-authRouter.get("/api/expenses", requireAuth, async (req: AuthenticatedRequest, res) => {
-    const userId = req.userId!;
-    const userExpenses: Array<{ id: string; title: string; amount: number }> = [];
-    return res.status(200).json({
-        userId,
-        email: req.userEmail,
-        expenses: userExpenses,
-      });
-});

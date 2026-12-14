@@ -7,6 +7,9 @@ import express from "express";
 import { Request, Response } from "express";
 import cors from "cors";
 import { requireAuth, AuthenticatedRequest, authRouter } from "./Authentication";
+import { expenseRouter } from "./expenses";
+import { agentRouter } from "./agent";
+import { telegramRouter } from "./telegram";
 
 // // let item: string = "Bus Ticket";
 // // let amount: number = 300;
@@ -86,6 +89,9 @@ app.use(cors({
 app.use(express.static("docs"));
 app.use(express.json());
 app.use(authRouter);
+app.use(expenseRouter);
+app.use(agentRouter);
+app.use(telegramRouter);
 let ai = new GoogleGenAI({});
 let port: number = Number(process.env.PORT) || 50001;
 
