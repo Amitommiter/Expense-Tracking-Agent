@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "tsx Backend/Chat.ts"
+    "start": "tsx Backend/Chat.ts",
+    "eval": "tsx Backend/eval.ts"
   },
   "keywords": [],
   "author": "",

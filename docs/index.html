@@ -2,59 +2,972 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>This Is chat bot</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Spending Insights | Expense Tracking Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Funnel+Display:wght@400;500&family=Funnel+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
     <style>
+      :root {
+        color-scheme: dark;
+        --p-bg: #1c1c1c;
+        --p-surface: #262626;
+        --p-surface-raised: #2e2e2c;
+        --p-ink: #f1f1ef;
+        --p-muted: #a6a7a1;
+        --p-accent: #8fa68e;
+        --p-accent-hover: #a0b79f;
+        --p-accent-ink: #1c1c1c;
+        --p-warn: #e5b567;
+        --p-danger: #e58b88;
+        --p-line: rgba(241, 241, 239, 0.14);
+        --p-line-strong: rgba(241, 241, 239, 0.34);
+        --font-display: "Funnel Display", system-ui, -apple-system, sans-serif;
+        --font-text: "Funnel Sans", system-ui, -apple-system, sans-serif;
+        --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo,
+          Consolas, monospace;
+        --r-sm: 6px;
+        --r-md: 8px;
+        --r-lg: 12px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
       body {
-        font-family: sans-serif;
-        max-width: 400px;
-        margin: 100px auto;
-        padding: 0 16px;
+        margin: 0;
+        padding: 0;
+        background-color: var(--p-bg);
+        color: var(--p-ink);
+        font-family: var(--font-text);
+        font-size: 1rem;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      body {
         visibility: hidden;
       }
-      #chatBox {
-        border: 1px solid #ccc;
-        height: 350px;
-        padding: 12px;
-        overflow-y: auto;
-        margin-bottom: 12px;
+
+      .hidden {
+        display: none !important;
       }
-      #messageInput {
-        width: 60%;
-        padding: 8px;
+
+      .app {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 1.5rem 1.25rem 3.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
       }
-      #SendMessage {
-        width: 18%;
-        padding: 8px;
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--p-line);
       }
-      .header {
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--r-sm);
+        background: var(--p-surface);
+        border: 1px solid var(--p-line);
+        display: grid;
+        place-items: center;
+      }
+
+      .topbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.625rem;
+      }
+
+      input,
+      textarea,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      .input,
+      .textarea,
+      .select {
+        background: var(--p-bg);
+        color: var(--p-ink);
+        border: 1px solid var(--p-line-strong);
+        border-radius: var(--r-md);
+        padding: 0.55rem 0.75rem;
+      }
+
+      .textarea {
+        width: 100%;
+        min-height: 76px;
+        resize: vertical;
+      }
+
+      .btn {
+        min-height: 40px;
+        padding: 0.5rem 0.9rem;
+        border-radius: var(--r-md);
+        font-size: 0.9375rem;
+        font-weight: 500;
+        cursor: pointer;
+        border: 1px solid var(--p-line-strong);
+        background: var(--p-surface);
+        color: var(--p-ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        text-decoration: none;
+      }
+
+      .btn:hover:not(:disabled) {
+        background: var(--p-surface-raised);
+      }
+
+      .btn:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--p-accent);
+        color: var(--p-accent-ink);
+        border-color: var(--p-accent);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: var(--p-accent-hover);
+      }
+
+      .btn-sm {
+        min-height: 32px;
+        padding: 0.3rem 0.65rem;
+        font-size: 0.8125rem;
+      }
+
+      .card {
+        background: var(--p-surface);
+        border: 1px solid var(--p-line);
+        border-radius: var(--r-lg);
+        padding: 1.125rem 1.25rem;
+      }
+
+      .card-title {
+        margin: 0 0 0.75rem;
+        font-family: var(--font-display);
+        font-size: 1.125rem;
+        font-weight: 400;
+        letter-spacing: -0.01em;
+      }
+
+      .muted {
+        color: var(--p-muted);
+        font-size: 0.875rem;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.875rem;
+      }
+
+      .metric-label {
+        font-size: 0.8125rem;
+        color: var(--p-muted);
+        margin-bottom: 0.25rem;
+      }
+
+      .metric-value {
+        font-family: var(--font-display);
+        font-size: 1.65rem;
+        letter-spacing: -0.02em;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+
+      .insights-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+      }
+
+      .insights-list li {
+        padding: 0.625rem 0.75rem;
+        background: var(--p-bg);
+        border: 1px solid var(--p-line);
+        border-left: 3px solid var(--p-accent);
+        border-radius: var(--r-sm);
+        font-size: 0.9375rem;
+      }
+
+      .cat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+      }
+
+      .cat-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      .cat-head {
         display: flex;
         justify-content: space-between;
+        font-size: 0.875rem;
+      }
+
+      .bar-track {
+        height: 8px;
+        background: var(--p-bg);
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid var(--p-line);
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: var(--p-accent);
+        border-radius: 999px;
+      }
+
+      .ingest-actions {
+        margin-top: 0.75rem;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
+        gap: 0.625rem;
       }
-      .hidden {
-        display: none;
+
+      .status-line {
+        margin: 0.625rem 0 0;
+        font-size: 0.875rem;
+        color: var(--p-accent);
       }
-      #logout {
-        padding: 6px 12px;
+
+      .status-line.error {
+        color: var(--p-danger);
+      }
+
+      .telegram-box {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        background: var(--p-bg);
+        border: 1px solid var(--p-line);
+        border-radius: var(--r-md);
+        padding: 0.875rem 1rem;
+      }
+
+      .ask-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .ask-row {
+        display: flex;
+        gap: 0.625rem;
+      }
+
+      .ask-row .input {
+        flex: 1;
+      }
+
+      .answer-box {
+        margin-top: 0.875rem;
+        padding: 0.875rem 1rem;
+        background: var(--p-bg);
+        border: 1px solid var(--p-line);
+        border-radius: var(--r-md);
+        white-space: pre-wrap;
+      }
+
+      .tools-badge {
+        margin-top: 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--p-muted);
+      }
+
+      .expense-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9375rem;
+      }
+
+      .expense-table th,
+      .expense-table td {
+        text-align: left;
+        padding: 0.6rem 0.5rem;
+        border-bottom: 1px solid var(--p-line);
+        vertical-align: middle;
+      }
+
+      .expense-table th {
+        color: var(--p-muted);
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 0.15rem 0.45rem;
+        border-radius: 999px;
+        border: 1px solid var(--p-line);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--p-muted);
+      }
+
+      .pill-warn {
+        border-color: var(--p-warn);
+        color: var(--p-warn);
+      }
+
+      @media (max-width: 820px) {
+        .metrics {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .ask-row {
+          flex-direction: column;
+        }
+        .expense-table th:nth-child(3),
+        .expense-table td:nth-child(3) {
+          display: none;
+        }
       }
     </style>
   </head>
   <body>
-    <div class="header">
-      <h2>Gemini Chat Bot</h2>
-      <button id="logout" type="button" class="hidden">Log Out</button>
-    </div>
-    <div id="chatBox"></div>
-    <input id="messageInput" type="text" placeholder="Ask something " />
-    <button id="SendMessage">send</button>
+    <main class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect
+                x="2"
+                y="3"
+                width="12"
+                height="10"
+                rx="2"
+                stroke="#f1f1ef"
+                stroke-width="1.35"
+              />
+              <path
+                d="M5 7h6M5 9.5h3.5"
+                stroke="#8fa68e"
+                stroke-width="1.35"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span>Expense Agent</span>
+        </div>
+
+        <div class="topbar-actions">
+          <input id="monthPicker" class="input mono" type="month" aria-label="Select month" />
+          <button id="telegramToggleBtn" class="btn" type="button">
+            Connect Telegram
+          </button>
+          <button id="logout" class="btn" type="button">Log Out</button>
+        </div>
+      </header>
+
+      <section id="telegramPanel" class="card hidden">
+        <h2 class="card-title">Telegram Capture (@OneSigmaBot)</h2>
+        <div id="telegramBody" class="telegram-box"></div>
+      </section>
+
+      <section class="metrics" aria-label="Monthly overview">
+        <div class="card">
+          <div class="metric-label">Total Spent</div>
+          <div id="metricTotal" class="metric-value">0</div>
+        </div>
+        <div class="card">
+          <div class="metric-label">Vs Last Month</div>
+          <div id="metricCompare" class="metric-value">--</div>
+        </div>
+        <div class="card">
+          <div class="metric-label">Projected Month-End</div>
+          <div id="metricForecast" class="metric-value">0</div>
+        </div>
+        <div class="card">
+          <div class="metric-label">Daily Average</div>
+          <div id="metricDaily" class="metric-value">0</div>
+        </div>
+      </section>
+
+      <section class="grid-2">
+        <div class="card">
+          <h2 class="card-title">Agent Insights</h2>
+          <ul id="insightsList" class="insights-list"></ul>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Category Breakdown</h2>
+          <div id="breakdownList" class="cat-list"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Quick Log or CSV Import</h2>
+        <p class="muted" style="margin-top: 0">
+          Paste daily expenses, bank SMS alerts (e.g.
+          <span class="mono">cab 250, coffee 120</span>), or upload a bank/UPI CSV.
+        </p>
+        <textarea
+          id="ingestText"
+          class="textarea"
+          placeholder="Example: Paid Rs 450 for Zomato, Uber auto 120, groceries 980"
+        ></textarea>
+        <div class="ingest-actions">
+          <button id="ingestTextBtn" class="btn btn-primary" type="button">
+            Log with AI
+          </button>
+          <label class="btn" for="csvFileInput" style="cursor: pointer">
+            Upload CSV
+          </label>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+        </div>
+        <p id="ingestStatus" class="status-line"></p>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Ask About Your Spending</h2>
+        <div class="ask-chips">
+          <button
+            class="btn btn-sm ask-chip"
+            type="button"
+            data-q="Where did most of my money go this month?"
+          >
+            Where did most of my money go?
+          </button>
+          <button
+            class="btn btn-sm ask-chip"
+            type="button"
+            data-q="Compare this month with last month and explain what changed."
+          >
+            Compare vs last month
+          </button>
+          <button
+            class="btn btn-sm ask-chip"
+            type="button"
+            data-q="How much will I save if I cut Transport by 30%?"
+          >
+            Cut Transport by 30%
+          </button>
+        </div>
+        <div class="ask-row">
+          <input
+            id="askInput"
+            class="input"
+            type="text"
+            placeholder="Ask a question grounded in your saved expenses..."
+          />
+          <button id="askBtn" class="btn btn-primary" type="button">
+            Ask Agent
+          </button>
+        </div>
+        <div id="askAnswerBox" class="answer-box hidden">
+          <div id="askAnswerText"></div>
+          <div id="askToolsUsed" class="tools-badge"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">Recent Expenses</h2>
+        <p id="reviewNote" class="muted hidden">
+          Items marked <span class="pill pill-warn">Review</span> had low AI confidence. Changing a category saves a rule for next time.
+        </p>
+        <div style="overflow-x: auto">
+          <table class="expense-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Item</th>
+                <th>Source</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="expensesList"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./authentication.js"></script>
     <script>
-      const BACKEND_URL = "https://expense-tracking-agent.onrender.com";
+      const BACKEND_URL =
+        window.location.port === "50001"
+          ? ""
+          : "https://expense-tracking-agent.onrender.com";
       const AUTH_PAGE_URL = "./authentication.html";
-      let chatBox = document.getElementById("chatBox");
-      let messageInput = document.getElementById("messageInput");
-      let SendMessage = document.getElementById("SendMessage");
+      const CATEGORIES = [
+        "Housing",
+        "Groceries",
+        "Transport",
+        "Health",
+        "Loans",
+        "others",
+      ];
+
+      const monthPicker = document.getElementById("monthPicker");
+      const telegramToggleBtn = document.getElementById("telegramToggleBtn");
+      const telegramPanel = document.getElementById("telegramPanel");
+      const telegramBody = document.getElementById("telegramBody");
+      const metricTotal = document.getElementById("metricTotal");
+      const metricCompare = document.getElementById("metricCompare");
+      const metricForecast = document.getElementById("metricForecast");
+      const metricDaily = document.getElementById("metricDaily");
+      const insightsList = document.getElementById("insightsList");
+      const breakdownList = document.getElementById("breakdownList");
+      const ingestText = document.getElementById("ingestText");
+      const ingestTextBtn = document.getElementById("ingestTextBtn");
+      const csvFileInput = document.getElementById("csvFileInput");
+      const ingestStatus = document.getElementById("ingestStatus");
+      const askInput = document.getElementById("askInput");
+      const askBtn = document.getElementById("askBtn");
+      const askAnswerBox = document.getElementById("askAnswerBox");
+      const askAnswerText = document.getElementById("askAnswerText");
+      const askToolsUsed = document.getElementById("askToolsUsed");
+      const expensesList = document.getElementById("expensesList");
+      const reviewNote = document.getElementById("reviewNote");
+
+      function getCurrentMonthValue() {
+        let now = new Date();
+        let y = now.getFullYear();
+        let m = String(now.getMonth() + 1).padStart(2, "0");
+        return `${y}-${m}`;
+      }
+
+      monthPicker.value = getCurrentMonthValue();
+
+      async function apiRequest(path, options = {}) {
+        let token = await getAccessToken();
+        if (!token) {
+          window.location.replace(AUTH_PAGE_URL);
+          throw new Error("Not signed in.");
+        }
+
+        let headers = {
+          Authorization: `Bearer ${token}`,
+          ...(options.headers || {}),
+        };
+        if (options.body && !headers["Content-Type"]) {
+          headers["Content-Type"] = "application/json";
+        }
+
+        let res = await fetch(`${BACKEND_URL}${path}`, {
+          ...options,
+          headers,
+        });
+
+        let rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {}
+
+        if (!res.ok) {
+          throw new Error(data.error || `Request failed (${res.status}).`);
+        }
+        return data;
+      }
+
+      function setIngestStatus(message, isError = false) {
+        ingestStatus.textContent = message;
+        ingestStatus.classList.toggle("error", isError);
+      }
+
+      function renderInsights(data) {
+        metricTotal.textContent = Number(data.total || 0).toLocaleString();
+        metricForecast.textContent = Number(
+          data.forecast?.projectedTotal || 0
+        ).toLocaleString();
+        metricDaily.textContent = Number(
+          data.forecast?.dailyAverage || 0
+        ).toLocaleString();
+
+        let pct = data.comparison?.percentChange;
+        if (pct === null || pct === undefined) {
+          metricCompare.textContent = "--";
+        } else {
+          let sign = pct >= 0 ? "+" : "";
+          metricCompare.textContent = `${sign}${pct}%`;
+        }
+
+        insightsList.innerHTML = "";
+        (data.insights || []).forEach((line) => {
+          let li = document.createElement("li");
+          li.textContent = line;
+          insightsList.appendChild(li);
+        });
+
+        breakdownList.innerHTML = "";
+        (data.breakdown || []).forEach((row) => {
+          let wrap = document.createElement("div");
+          wrap.className = "cat-row";
+
+          let head = document.createElement("div");
+          head.className = "cat-head";
+          let label = document.createElement("span");
+          label.textContent = row.category;
+          let value = document.createElement("span");
+          value.className = "mono";
+          value.textContent = `${Number(row.total).toLocaleString()} (${row.percent}%)`;
+          head.append(label, value);
+
+          let track = document.createElement("div");
+          track.className = "bar-track";
+          let fill = document.createElement("div");
+          fill.className = "bar-fill";
+          fill.style.width = `${Math.min(100, Math.max(0, row.percent))}%`;
+          track.appendChild(fill);
+
+          wrap.append(head, track);
+          breakdownList.appendChild(wrap);
+        });
+
+        renderExpensesTable(data.expenses || []);
+      }
+
+      function renderExpensesTable(expenses) {
+        expensesList.innerHTML = "";
+        let hasLowConfidence = false;
+
+        if (expenses.length === 0) {
+          let tr = document.createElement("tr");
+          let td = document.createElement("td");
+          td.colSpan = 6;
+          td.className = "muted";
+          td.textContent = "No expenses for this month yet.";
+          tr.appendChild(td);
+          expensesList.appendChild(tr);
+          reviewNote.classList.add("hidden");
+          return;
+        }
+
+        expenses.forEach((exp) => {
+          let tr = document.createElement("tr");
+
+          let tdDate = document.createElement("td");
+          tdDate.className = "mono muted";
+          tdDate.textContent = exp.expense_date;
+
+          let tdItem = document.createElement("td");
+          tdItem.textContent = exp.item + " ";
+          if (Number(exp.confidence) < 0.75) {
+            hasLowConfidence = true;
+            let badge = document.createElement("span");
+            badge.className = "pill pill-warn";
+            badge.textContent = "Review";
+            tdItem.appendChild(badge);
+          }
+
+          let tdSource = document.createElement("td");
+          let srcPill = document.createElement("span");
+          srcPill.className = "pill";
+          srcPill.textContent = exp.source || "web";
+          tdSource.appendChild(srcPill);
+
+          let tdCat = document.createElement("td");
+          let select = document.createElement("select");
+          select.className = "select";
+          CATEGORIES.forEach((cat) => {
+            let opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            if (cat === exp.category) {
+              opt.selected = true;
+            }
+            select.appendChild(opt);
+          });
+          select.addEventListener("change", async () => {
+            try {
+              await apiRequest(`/api/expenses/${exp.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                  category: select.value,
+                  saveRule: true,
+                }),
+              });
+              setIngestStatus(
+                `Updated "${exp.item}" to ${select.value} and saved rule.`
+              );
+              await loadDashboard();
+            } catch (err) {
+              setIngestStatus(err.message, true);
+            }
+          });
+          tdCat.appendChild(select);
+
+          let tdPrice = document.createElement("td");
+          tdPrice.className = "mono";
+          tdPrice.textContent = Number(exp.price).toLocaleString();
+
+          let tdDel = document.createElement("td");
+          let delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-sm";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", async () => {
+            try {
+              await apiRequest(`/api/expenses/${exp.id}`, { method: "DELETE" });
+              await loadDashboard();
+            } catch (err) {
+              setIngestStatus(err.message, true);
+            }
+          });
+          tdDel.appendChild(delBtn);
+
+          tr.append(tdDate, tdItem, tdSource, tdCat, tdPrice, tdDel);
+          expensesList.appendChild(tr);
+        });
+
+        reviewNote.classList.toggle("hidden", !hasLowConfidence);
+      }
+
+      async function loadDashboard() {
+        try {
+          let month = monthPicker.value || getCurrentMonthValue();
+          let data = await apiRequest(
+            `/api/insights?month=${encodeURIComponent(month)}`
+          );
+          renderInsights(data);
+        } catch (err) {
+          setIngestStatus(err.message, true);
+        }
+      }
+
+      async function loadTelegramStatus() {
+        try {
+          let status = await apiRequest("/api/telegram/status");
+          telegramBody.innerHTML = "";
+
+          if (status.linked) {
+            telegramToggleBtn.textContent = "Telegram Connected";
+            let info = document.createElement("div");
+            info.textContent = status.telegramUsername
+              ? `Linked as @${status.telegramUsername}`
+              : "Your Telegram account is connected.";
+
+            let unlinkBtn = document.createElement("button");
+            unlinkBtn.type = "button";
+            unlinkBtn.className = "btn btn-sm";
+            unlinkBtn.textContent = "Disconnect";
+            unlinkBtn.addEventListener("click", async () => {
+              await apiRequest("/api/telegram/link", { method: "DELETE" });
+              await loadTelegramStatus();
+            });
+
+            telegramBody.append(info, unlinkBtn);
+          } else {
+            telegramToggleBtn.textContent = "Connect Telegram";
+            let info = document.createElement("div");
+            info.className = "muted";
+            info.textContent =
+              "Generate a 10-minute link to log expenses directly from @OneSigmaBot.";
+
+            let genBtn = document.createElement("button");
+            genBtn.type = "button";
+            genBtn.className = "btn btn-primary btn-sm";
+            genBtn.textContent = "Generate Telegram Link";
+            genBtn.addEventListener("click", async () => {
+              let linkData = await apiRequest("/api/telegram/link-code", {
+                method: "POST",
+              });
+              telegramBody.innerHTML = "";
+
+              let msg = document.createElement("div");
+              let botName = linkData.botUsername || "OneSigmaBot";
+              let linkUrl =
+                linkData.deepLink ||
+                `https://t.me/${botName}?start=${linkData.code}`;
+
+              let openLink = document.createElement("a");
+              openLink.href = linkUrl;
+              openLink.target = "_blank";
+              openLink.rel = "noopener noreferrer";
+              openLink.className = "btn btn-primary btn-sm";
+              openLink.textContent = `Open @${botName}`;
+
+              let codeText = document.createElement("span");
+              codeText.className = "mono muted";
+              codeText.style.marginLeft = "0.75rem";
+              codeText.textContent = `Or send: /start ${linkData.code}`;
+
+              msg.append(openLink, codeText);
+
+              let refreshBtn = document.createElement("button");
+              refreshBtn.type = "button";
+              refreshBtn.className = "btn btn-sm";
+              refreshBtn.textContent = "Refresh Status";
+              refreshBtn.addEventListener("click", loadTelegramStatus);
+
+              telegramBody.append(msg, refreshBtn);
+            });
+
+            telegramBody.append(info, genBtn);
+          }
+        } catch (err) {
+          telegramBody.textContent = err.message;
+        }
+      }
+
+      async function handleTextIngest() {
+        let text = ingestText.value.trim();
+        if (!text) {
+          setIngestStatus("Paste some expenses or SMS text first.", true);
+          return;
+        }
+        ingestTextBtn.disabled = true;
+        setIngestStatus("Extracting expenses...");
+        try {
+          let result = await apiRequest("/api/expenses/ingest", {
+            method: "POST",
+            body: JSON.stringify({ text }),
+          });
+          ingestText.value = "";
+          let msg = `Logged ${result.inserted.length} expense(s).`;
+          if (result.skippedDuplicates > 0) {
+            msg += ` Skipped ${result.skippedDuplicates} duplicate(s).`;
+          }
+          if (result.needsReview.length > 0) {
+            msg += ` ${result.needsReview.length} marked for review.`;
+          }
+          setIngestStatus(msg);
+          await loadDashboard();
+        } catch (err) {
+          setIngestStatus(err.message, true);
+        } finally {
+          ingestTextBtn.disabled = false;
+        }
+      }
+
+      async function handleCsvUpload(event) {
+        let file = event.target.files?.[0];
+        if (!file) {
+          return;
+        }
+        setIngestStatus(`Reading ${file.name}...`);
+        try {
+          let csv = await file.text();
+          let result = await apiRequest("/api/expenses/ingest", {
+            method: "POST",
+            body: JSON.stringify({ csv }),
+          });
+          let llmNote = result.usedLlm ? " (AI assisted)" : " (0 AI tokens used)";
+          let msg = `Imported ${result.inserted.length} row(s)${llmNote}.`;
+          if (result.skippedDuplicates > 0) {
+            msg += ` Skipped ${result.skippedDuplicates} duplicate(s).`;
+          }
+          setIngestStatus(msg);
+          await loadDashboard();
+        } catch (err) {
+          setIngestStatus(err.message, true);
+        } finally {
+          csvFileInput.value = "";
+        }
+      }
+
+      async function handleAsk(questionText) {
+        let question = (questionText ?? askInput.value).trim();
+        if (!question) {
+          return;
+        }
+        askInput.value = question;
+        askBtn.disabled = true;
+        askAnswerBox.classList.remove("hidden");
+        askAnswerText.textContent = "Checking your expenses...";
+        askToolsUsed.textContent = "";
+
+        try {
+          let month = monthPicker.value || getCurrentMonthValue();
+          let data = await apiRequest("/api/ask", {
+            method: "POST",
+            body: JSON.stringify({ question, month }),
+          });
+          askAnswerText.textContent = data.answer;
+          askToolsUsed.textContent =
+            data.toolsUsed && data.toolsUsed.length > 0
+              ? `Tools called: ${data.toolsUsed.join(", ")}`
+              : "Tools called: none";
+        } catch (err) {
+          askAnswerText.textContent = err.message;
+        } finally {
+          askBtn.disabled = false;
+        }
+      }
+
+      monthPicker.addEventListener("change", loadDashboard);
+      telegramToggleBtn.addEventListener("click", () => {
+        telegramPanel.classList.toggle("hidden");
+      });
+      ingestTextBtn.addEventListener("click", handleTextIngest);
+      csvFileInput.addEventListener("change", handleCsvUpload);
+      askBtn.addEventListener("click", () => handleAsk());
+      askInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          handleAsk();
+        }
+      });
+      document.querySelectorAll(".ask-chip").forEach((btn) => {
+        btn.addEventListener("click", () => handleAsk(btn.dataset.q));
+      });
 
       const hasAuthCallback =
         window.location.hash.includes("access_token") ||
@@ -67,7 +980,8 @@
         .then(({ data }) => {
           if (data.session) {
             document.body.style.visibility = "visible";
-            document.getElementById("logout")?.classList.remove("hidden");
+            loadDashboard();
+            loadTelegramStatus();
           } else if (!hasAuthCallback && !isOAuthPopup) {
             window.location.replace(AUTH_PAGE_URL);
           } else {
@@ -77,66 +991,6 @@
         .catch(() => {
           window.location.replace(AUTH_PAGE_URL);
         });
-
-      function addMessage(sender, text) {
-        let p = document.createElement("p");
-        p.textContent = `${sender}: ${text}`;
-        chatBox.appendChild(p);
-        chatBox.scrollTop = chatBox.scrollHeight;
-      }
-
-      async function sendMessage() {
-        let question = messageInput.value.trim();
-        if (question === "") {
-          return;
-        }
-        const token =  await getAccessToken();
-        if (!token) {
-          addMessage("Error", "Not signed in. Redirecting to login...");
-          window.location.replace(AUTH_PAGE_URL);
-          return;
-        }
-        addMessage("you", question);
-        messageInput.value = "";
-        SendMessage.disabled = true;
-
-        try {
-          let res = await fetch(`${BACKEND_URL}/chat`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ question }),
-          });
-
-          let rawText = await res.text();
-          let data = {};
-          try {
-            data = rawText ? JSON.parse(rawText) : {};
-          } catch (_) {}
-
-          if (res.ok) {
-            addMessage("Akasbani :", data.reply);
-          } else {
-            addMessage(
-              "Error",
-              data.error || `Request failed (${res.status}).`
-            );
-          }
-        } catch (err) {
-          addMessage("Error", "Could not reach the server.");
-        } finally {
-          SendMessage.disabled = false;
-          messageInput.focus();
-        }
-      }
-      SendMessage.addEventListener("click", sendMessage);
-      messageInput.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-          sendMessage();
-        }
-      });
     </script>
   </body>
 </html>

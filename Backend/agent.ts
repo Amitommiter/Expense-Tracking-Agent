@@ -1,4 +1,10 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import {
+  Content,
+  FunctionDeclaration,
+  GoogleGenAI,
+  Part,
+  Type,
+} from "@google/genai";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Router, Response } from "express";
@@ -6,15 +12,23 @@ import { redis, hasUpstashEnv } from "../lib/redis";
 import { AuthenticatedRequest, requireAuth } from "./Authentication";
 import {
   addExpenses,
+  CategoryBreakdown,
   CategoryType,
+  categoryByTotal,
+  compareMonthlySpend,
   createUserSupabase,
   ExpenseRecord,
   ExpenseSource,
+  forecastMonthEnd,
+  getAllCategoryTotals,
+  getExpenses,
   getMerchantRules,
   getTodayDate,
   isValidCategory,
   MerchantRule,
   NewExpenseInput,
+  totalExpense,
+  VALID_CATEGORIES,
 } from "./expenses";
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
@@ -533,6 +547,452 @@ agentRouter.post(
       }
       console.error("POST /api/expenses/ingest error:", err);
       return res.status(500).json({ error: "Failed to parse and save expenses." });
+    }
+  }
+);
+
+// ---------------- Deterministic Insights Engine (0 LLM tokens) ----------------
+
+function getMonthParts(monthParam?: string): {
+  monthKey: string;
+  previousMonthKey: string;
+  year: number;
+  monthNumber: number;
+} {
+  let now = new Date();
+  let year = now.getFullYear();
+  let monthNumber = now.getMonth() + 1;
+
+  if (monthParam && /^(\d{4})-(\d{2})$/.test(monthParam)) {
+    let parts = monthParam.split("-");
+    let parsedYear = Number(parts[0]);
+    let parsedMonth = Number(parts[1]);
+    if (parsedMonth >= 1 && parsedMonth <= 12) {
+      year = parsedYear;
+      monthNumber = parsedMonth;
+    }
+  }
+
+  let prevDate = new Date(year, monthNumber - 2, 1);
+  let monthKey = `${year}-${String(monthNumber).padStart(2, "0")}`;
+  let previousMonthKey = `${prevDate.getFullYear()}-${String(
+    prevDate.getMonth() + 1
+  ).padStart(2, "0")}`;
+
+  return { monthKey, previousMonthKey, year, monthNumber };
+}
+
+export function buildSpendingInsights(params: {
+  monthKey: string;
+  previousMonthKey: string;
+  year: number;
+  monthNumber: number;
+  currentExpenses: ExpenseRecord[];
+  previousExpenses: ExpenseRecord[];
+}): {
+  month: string;
+  previousMonth: string;
+  total: number;
+  count: number;
+  breakdown: CategoryBreakdown[];
+  comparison: ReturnType<typeof compareMonthlySpend>;
+  forecast: ReturnType<typeof forecastMonthEnd>;
+  needsReviewCount: number;
+  insights: string[];
+} {
+  let {
+    monthKey,
+    previousMonthKey,
+    year,
+    monthNumber,
+    currentExpenses,
+    previousExpenses,
+  } = params;
+
+  let breakdown = getAllCategoryTotals(currentExpenses);
+  let comparison = compareMonthlySpend(currentExpenses, previousExpenses);
+  let forecast = forecastMonthEnd(currentExpenses, year, monthNumber);
+  let needsReviewCount = currentExpenses.filter(
+    (e) => e.confidence < 0.75
+  ).length;
+
+  let insights: string[] = [];
+
+  if (currentExpenses.length === 0) {
+    insights.push(
+      `No expenses logged for ${monthKey} yet. Paste text, upload a CSV, or message @OneSigmaBot on Telegram.`
+    );
+  } else {
+    let topCat = breakdown[0];
+    if (topCat && topCat.total > 0) {
+      insights.push(
+        `${topCat.category} is your #1 category at ${topCat.total} (${topCat.percent}% of spend).`
+      );
+    }
+
+    if (comparison.percentChange !== null) {
+      let direction = comparison.difference >= 0 ? "higher" : "lower";
+      let absChange = Math.abs(comparison.percentChange);
+      let absDiff = Math.abs(comparison.difference);
+      insights.push(
+        `Spending is ${absChange}% ${direction} than ${previousMonthKey} (${absDiff} difference).`
+      );
+    }
+
+    let biggest = currentExpenses[0];
+    currentExpenses.forEach((e) => {
+      if (Number(e.price) > Number(biggest.price)) {
+        biggest = e;
+      }
+    });
+    insights.push(
+      `Largest single expense: ${biggest.item} (${biggest.price}) on ${biggest.expense_date}.`
+    );
+
+    // Detect recurring merchants appearing 2+ times across current + previous month
+    let counts = new Map<string, { label: string; count: number; total: number }>();
+    [...currentExpenses, ...previousExpenses].forEach((e) => {
+      let key = e.item.trim().toLowerCase();
+      let existing = counts.get(key);
+      if (existing) {
+        existing.count += 1;
+        existing.total += Number(e.price) || 0;
+      } else {
+        counts.set(key, {
+          label: e.item.trim(),
+          count: 1,
+          total: Number(e.price) || 0,
+        });
+      }
+    });
+
+    let recurringNames: string[] = [];
+    counts.forEach((entry) => {
+      if (entry.count >= 2) {
+        recurringNames.push(`${entry.label} (${entry.count}x)`);
+      }
+    });
+    if (recurringNames.length > 0) {
+      insights.push(
+        `Recurring charges spotted: ${recurringNames.slice(0, 3).join(", ")}.`
+      );
+    }
+  }
+
+  return {
+    month: monthKey,
+    previousMonth: previousMonthKey,
+    total: comparison.currentTotal,
+    count: currentExpenses.length,
+    breakdown,
+    comparison,
+    forecast,
+    needsReviewCount,
+    insights,
+  };
+}
+
+agentRouter.get(
+  "/api/insights",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      let userId = req.userId!;
+      let client = createUserSupabase(req.accessToken!);
+      let monthParam =
+        typeof req.query.month === "string" ? req.query.month : undefined;
+      let { monthKey, previousMonthKey, year, monthNumber } =
+        getMonthParts(monthParam);
+
+      let currentExpenses = await getExpenses(client, userId, monthKey);
+      let previousExpenses = await getExpenses(client, userId, previousMonthKey);
+
+      let summary = buildSpendingInsights({
+        monthKey,
+        previousMonthKey,
+        year,
+        monthNumber,
+        currentExpenses,
+        previousExpenses,
+      });
+
+      return res.status(200).json({
+        ...summary,
+        expenses: currentExpenses,
+      });
+    } catch (err) {
+      console.error("GET /api/insights error:", err);
+      return res.status(500).json({ error: "Failed to build spending insights." });
+    }
+  }
+);
+
+// ---------------- Grounded Tool-Calling Analyst (POST /api/ask) ----------------
+
+const SPENDING_TOOLS: FunctionDeclaration[] = [
+  {
+    name: "get_month_summary",
+    description:
+      "Get total spending, category breakdown, daily average, and projected month-end spend for a YYYY-MM month.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month: {
+          type: Type.STRING,
+          description: "Month in YYYY-MM format, e.g. 2026-12",
+        },
+      },
+      required: ["month"],
+    },
+  },
+  {
+    name: "compare_two_months",
+    description:
+      "Compare total and category spending between two YYYY-MM months.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month_a: { type: Type.STRING, description: "Current/target month YYYY-MM" },
+        month_b: { type: Type.STRING, description: "Baseline month YYYY-MM" },
+      },
+      required: ["month_a", "month_b"],
+    },
+  },
+  {
+    name: "list_expenses",
+    description:
+      "List actual saved expense items for a YYYY-MM month, optionally filtered by category.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month: { type: Type.STRING, description: "Month in YYYY-MM format" },
+        category: {
+          type: Type.STRING,
+          description: `Optional category: ${VALID_CATEGORIES.join(", ")}`,
+        },
+      },
+      required: ["month"],
+    },
+  },
+  {
+    name: "simulate_category_cut",
+    description:
+      "Calculate exact monthly savings if a user reduces spending in a category by a given percentage.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month: { type: Type.STRING, description: "Month in YYYY-MM format" },
+        category: {
+          type: Type.STRING,
+          description: `Category: ${VALID_CATEGORIES.join(", ")}`,
+        },
+        reduction_percent: {
+          type: Type.NUMBER,
+          description: "Percentage reduction between 1 and 100",
+        },
+      },
+      required: ["month", "category", "reduction_percent"],
+    },
+  },
+];
+
+async function runSpendingTool(
+  client: SupabaseClient,
+  userId: string,
+  name: string,
+  args: Record<string, unknown>
+): Promise<Record<string, unknown>> {
+  if (name === "get_month_summary") {
+    let month = typeof args.month === "string" ? args.month : undefined;
+    let parts = getMonthParts(month);
+    let expenses = await getExpenses(client, userId, parts.monthKey);
+    return {
+      month: parts.monthKey,
+      count: expenses.length,
+      total: totalExpense(expenses),
+      breakdown: getAllCategoryTotals(expenses),
+      forecast: forecastMonthEnd(expenses, parts.year, parts.monthNumber),
+    };
+  }
+
+  if (name === "compare_two_months") {
+    let a = getMonthParts(typeof args.month_a === "string" ? args.month_a : undefined);
+    let b = getMonthParts(typeof args.month_b === "string" ? args.month_b : undefined);
+    let expA = await getExpenses(client, userId, a.monthKey);
+    let expB = await getExpenses(client, userId, b.monthKey);
+    return {
+      month_a: a.monthKey,
+      month_b: b.monthKey,
+      comparison: compareMonthlySpend(expA, expB),
+      breakdown_a: getAllCategoryTotals(expA),
+      breakdown_b: getAllCategoryTotals(expB),
+    };
+  }
+
+  if (name === "list_expenses") {
+    let parts = getMonthParts(typeof args.month === "string" ? args.month : undefined);
+    let expenses = await getExpenses(client, userId, parts.monthKey);
+    let cat = typeof args.category === "string" ? args.category : "";
+    if (isValidCategory(cat)) {
+      expenses = expenses.filter((e) => e.category === cat);
+    }
+    return {
+      month: parts.monthKey,
+      count: expenses.length,
+      items: expenses.slice(0, 40).map((e) => ({
+        item: e.item,
+        price: e.price,
+        category: e.category,
+        expense_date: e.expense_date,
+        source: e.source,
+      })),
+    };
+  }
+
+  if (name === "simulate_category_cut") {
+    let parts = getMonthParts(typeof args.month === "string" ? args.month : undefined);
+    let cat = typeof args.category === "string" ? args.category : "others";
+    let safeCat: CategoryType = isValidCategory(cat) ? cat : "others";
+    let pct = Math.min(100, Math.max(1, Number(args.reduction_percent) || 10));
+
+    let expenses = await getExpenses(client, userId, parts.monthKey);
+    let currentMonthTotal = totalExpense(expenses);
+    let catTotal = categoryByTotal(expenses, safeCat);
+    let monthlySavings = Number(((catTotal * pct) / 100).toFixed(2));
+    let newMonthTotal = Number((currentMonthTotal - monthlySavings).toFixed(2));
+
+    return {
+      month: parts.monthKey,
+      category: safeCat,
+      categoryTotal: catTotal,
+      reductionPercent: pct,
+      monthlySavings,
+      newMonthTotal,
+    };
+  }
+
+  return { error: `Unknown tool: ${name}` };
+}
+
+export async function askSpendingAgent(params: {
+  client: SupabaseClient;
+  userId: string;
+  question: string;
+  month?: string;
+}): Promise<{
+  answer: string;
+  toolsUsed: string[];
+  quotaRemaining: number;
+}> {
+  let { client, userId, question, month } = params;
+  let quota = await checkAiQuota(userId);
+  if (!quota.allowed) {
+    throw new QuotaExceededError(quota.retryAfterSeconds);
+  }
+
+  let { monthKey, previousMonthKey } = getMonthParts(month);
+  let systemInstruction = [
+    `You are a concise personal spending analyst.`,
+    `The user is currently viewing month ${monthKey} (previous month is ${previousMonthKey}).`,
+    `Always call the provided tools to read real numbers before answering.`,
+    `Never invent amounts or do arithmetic yourself — rely on the tool outputs.`,
+    `Keep your answer short, specific, and actionable.`,
+  ].join(" ");
+
+  let contents: Content[] = [
+    {
+      role: "user",
+      parts: [{ text: question }],
+    },
+  ];
+  let toolsUsed: string[] = [];
+
+  for (let step = 0; step < 4; step++) {
+    let response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents,
+      config: {
+        systemInstruction,
+        tools: [{ functionDeclarations: SPENDING_TOOLS }],
+      },
+    });
+
+    let calls = response.functionCalls;
+    if (!calls || calls.length === 0) {
+      return {
+        answer: (response.text ?? "").trim() || "No answer generated.",
+        toolsUsed,
+        quotaRemaining: quota.remaining,
+      };
+    }
+
+    let modelContent = response.candidates?.[0]?.content;
+    if (modelContent) {
+      contents.push(modelContent);
+    }
+
+    let responseParts: Part[] = [];
+    for (let call of calls) {
+      let toolName = call.name || "";
+      if (!toolName) {
+        continue;
+      }
+      toolsUsed.push(toolName);
+      let args = (call.args ?? {}) as Record<string, unknown>;
+      let toolResult = await runSpendingTool(client, userId, toolName, args);
+      responseParts.push({
+        functionResponse: {
+          name: toolName,
+          response: toolResult,
+        },
+      });
+    }
+
+    contents.push({
+      role: "user",
+      parts: responseParts,
+    });
+  }
+
+  return {
+    answer: "I checked your data, please try asking a more specific question.",
+    toolsUsed,
+    quotaRemaining: quota.remaining,
+  };
+}
+
+agentRouter.post(
+  "/api/ask",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      let userId = req.userId!;
+      let client = createUserSupabase(req.accessToken!);
+      let question =
+        typeof req.body?.question === "string" ? req.body.question.trim() : "";
+      let month =
+        typeof req.body?.month === "string" ? req.body.month : undefined;
+
+      if (!question) {
+        return res.status(400).json({ error: "Question cannot be empty." });
+      }
+
+      let result = await askSpendingAgent({
+        client,
+        userId,
+        question: question.slice(0, 500),
+        month,
+      });
+
+      res.setHeader("X-AI-Quota-Remaining", String(result.quotaRemaining));
+      return res.status(200).json(result);
+    } catch (err) {
+      if (err instanceof QuotaExceededError) {
+        res.setHeader("Retry-After", String(err.retryAfterSeconds));
+        return res.status(429).json({ error: err.message });
+      }
+      console.error("POST /api/ask error:", err);
+      return res.status(500).json({ error: "Failed to answer question." });
     }
   }
 );
