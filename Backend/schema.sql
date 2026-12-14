@@ -21,8 +21,7 @@ create index if not exists expenses_user_date_idx
   on public.expenses (user_id, expense_date desc);
 
 create unique index if not exists expenses_user_dedupe_idx
-  on public.expenses (user_id, dedupe_hash)
-  where dedupe_hash is not null;
+  on public.expenses (user_id, dedupe_hash);
 
 alter table public.expenses enable row level security;
 

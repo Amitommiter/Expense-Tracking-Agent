@@ -289,12 +289,36 @@ export async function addExpenses(
     };
   });
 
+  let hashes = rows.map((r) => r.dedupe_hash);
+  let { data: existingRows, error: lookupError } = await client
+    .from("expenses")
+    .select("dedupe_hash")
+    .eq("user_id", userId)
+    .in("dedupe_hash", hashes);
+
+  if (lookupError) {
+    throw new Error(`Failed to check duplicate expenses: ${lookupError.message}`);
+  }
+
+  let existingSet = new Set(
+    (existingRows ?? []).map((r) => r.dedupe_hash as string)
+  );
+  let newRows: typeof rows = [];
+  rows.forEach((r) => {
+    if (!existingSet.has(r.dedupe_hash)) {
+      existingSet.add(r.dedupe_hash);
+      newRows.push(r);
+    }
+  });
+  let skippedDuplicates = rows.length - newRows.length;
+
+  if (newRows.length === 0) {
+    return { inserted: [], skippedDuplicates };
+  }
+
   let { data, error } = await client
     .from("expenses")
-    .upsert(rows, {
-      onConflict: "user_id,dedupe_hash",
-      ignoreDuplicates: true,
-    })
+    .insert(newRows)
     .select("*");
 
   if (error) {
@@ -302,7 +326,6 @@ export async function addExpenses(
   }
 
   let inserted = (data ?? []) as ExpenseRecord[];
-  let skippedDuplicates = Math.max(0, rows.length - inserted.length);
   return { inserted, skippedDuplicates };
 }
 

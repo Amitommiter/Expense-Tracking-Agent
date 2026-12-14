@@ -546,7 +546,9 @@ agentRouter.post(
         return res.status(429).json({ error: err.message });
       }
       console.error("POST /api/expenses/ingest error:", err);
-      return res.status(500).json({ error: "Failed to parse and save expenses." });
+      let message =
+        err instanceof Error ? err.message : "Failed to parse and save expenses.";
+      return res.status(500).json({ error: message });
     }
   }
 );
