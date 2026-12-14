@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Spending Insights | Expense Tracking Agent</title>
+    <title>Expense Agent</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,24 +17,24 @@
       :root {
         color-scheme: dark;
         --p-bg: #1c1c1c;
-        --p-surface: #262626;
+        --p-surface: #252524;
         --p-surface-raised: #2e2e2c;
         --p-ink: #f1f1ef;
-        --p-muted: #a6a7a1;
+        --p-muted: #9b9c96;
         --p-accent: #8fa68e;
         --p-accent-hover: #a0b79f;
         --p-accent-ink: #1c1c1c;
         --p-warn: #e5b567;
         --p-danger: #e58b88;
-        --p-line: rgba(241, 241, 239, 0.14);
-        --p-line-strong: rgba(241, 241, 239, 0.34);
+        --p-line: rgba(241, 241, 239, 0.11);
+        --p-line-strong: rgba(241, 241, 239, 0.24);
         --font-display: "Funnel Display", system-ui, -apple-system, sans-serif;
         --font-text: "Funnel Sans", system-ui, -apple-system, sans-serif;
         --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo,
           Consolas, monospace;
         --r-sm: 6px;
-        --r-md: 8px;
-        --r-lg: 12px;
+        --r-md: 10px;
+        --r-lg: 16px;
       }
 
       *,
@@ -47,47 +47,61 @@
       body {
         margin: 0;
         padding: 0;
+        height: 100%;
         background-color: var(--p-bg);
         color: var(--p-ink);
         font-family: var(--font-text);
         font-size: 1rem;
-        line-height: 1.5;
+        line-height: 1.55;
         -webkit-font-smoothing: antialiased;
       }
 
       body {
         visibility: hidden;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        overflow: hidden;
       }
 
       .hidden {
         display: none !important;
       }
 
-      .app {
-        max-width: 1040px;
-        margin: 0 auto;
-        padding: 1.5rem 1.25rem 3.5rem;
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
+      .mono {
+        font-family: var(--font-mono);
       }
 
+      .muted {
+        color: var(--p-muted);
+      }
+
+      input,
+      textarea,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      /* ---------------- Top Bar ---------------- */
       .topbar {
+        flex-shrink: 0;
+        height: 56px;
+        padding: 0 1.25rem;
+        border-bottom: 1px solid var(--p-line);
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 0.75rem;
-        padding-bottom: 1rem;
-        border-bottom: 1px solid var(--p-line);
       }
 
       .brand {
         display: inline-flex;
         align-items: center;
-        gap: 0.625rem;
+        gap: 0.6rem;
         font-family: var(--font-display);
-        font-size: 1.25rem;
+        font-size: 1.125rem;
         font-weight: 500;
         letter-spacing: -0.02em;
       }
@@ -104,58 +118,46 @@
 
       .topbar-actions {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 0.625rem;
+        gap: 0.5rem;
       }
 
-      input,
-      textarea,
-      select,
-      button {
-        font: inherit;
-        color: inherit;
-      }
-
-      .input,
-      .textarea,
-      .select {
-        background: var(--p-bg);
-        color: var(--p-ink);
-        border: 1px solid var(--p-line-strong);
+      .month-input {
+        background: var(--p-surface);
+        border: 1px solid var(--p-line);
         border-radius: var(--r-md);
-        padding: 0.55rem 0.75rem;
-      }
-
-      .textarea {
-        width: 100%;
-        min-height: 76px;
-        resize: vertical;
+        padding: 0.32rem 0.6rem;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        color: var(--p-ink);
+        height: 34px;
       }
 
       .btn {
-        min-height: 40px;
-        padding: 0.5rem 0.9rem;
+        height: 34px;
+        padding: 0 0.75rem;
         border-radius: var(--r-md);
-        font-size: 0.9375rem;
+        font-size: 0.85rem;
         font-weight: 500;
         cursor: pointer;
-        border: 1px solid var(--p-line-strong);
+        border: 1px solid var(--p-line);
         background: var(--p-surface);
         color: var(--p-ink);
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.45rem;
+        gap: 0.4rem;
         text-decoration: none;
+        transition: background-color 140ms ease, border-color 140ms ease;
       }
 
       .btn:hover:not(:disabled) {
         background: var(--p-surface-raised);
+        border-color: var(--p-line-strong);
       }
 
       .btn:disabled {
-        opacity: 0.65;
+        opacity: 0.55;
         cursor: not-allowed;
       }
 
@@ -167,392 +169,624 @@
 
       .btn-primary:hover:not(:disabled) {
         background: var(--p-accent-hover);
+        border-color: var(--p-accent-hover);
       }
 
-      .btn-sm {
-        min-height: 32px;
-        padding: 0.3rem 0.65rem;
-        font-size: 0.8125rem;
+      .dot-live {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--p-accent);
+        display: inline-block;
       }
 
-      .card {
+      /* ---------------- Chat Viewport ---------------- */
+      .chat-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.5rem 1rem 1rem;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .chat-container {
+        width: 100%;
+        max-width: 740px;
+        margin: 0 auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Welcome State */
+      .welcome {
+        margin: auto 0;
+        padding: 2rem 0 2.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 0.85rem;
+      }
+
+      .welcome-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.05rem);
+        font-weight: 400;
+        letter-spacing: -0.025em;
+      }
+
+      .welcome-sub {
+        margin: 0;
+        max-width: 46ch;
+        color: var(--p-muted);
+        font-size: 0.95rem;
+      }
+
+      .chips-grid {
+        margin-top: 0.75rem;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.6rem;
+        width: 100%;
+        max-width: 620px;
+      }
+
+      .chip-btn {
+        text-align: left;
+        padding: 0.75rem 0.9rem;
+        border-radius: var(--r-md);
+        border: 1px solid var(--p-line);
         background: var(--p-surface);
+        color: var(--p-ink);
+        font-size: 0.875rem;
+        line-height: 1.4;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease;
+      }
+
+      .chip-btn:hover {
+        background: var(--p-surface-raised);
+        border-color: var(--p-line-strong);
+      }
+
+      .chip-label {
+        display: block;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--p-accent);
+        margin-bottom: 0.2rem;
+      }
+
+      /* Messages */
+      .messages {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        padding-bottom: 1rem;
+      }
+
+      .msg {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        max-width: 100%;
+      }
+
+      .msg-user {
+        align-items: flex-end;
+      }
+
+      .msg-user .msg-bubble {
+        background: var(--p-surface-raised);
         border: 1px solid var(--p-line);
         border-radius: var(--r-lg);
-        padding: 1.125rem 1.25rem;
+        border-bottom-right-radius: 4px;
+        padding: 0.65rem 0.95rem;
+        max-width: 82%;
+        white-space: pre-wrap;
+        word-break: break-word;
       }
 
-      .card-title {
-        margin: 0 0 0.75rem;
-        font-family: var(--font-display);
-        font-size: 1.125rem;
-        font-weight: 400;
-        letter-spacing: -0.01em;
+      .msg-assistant {
+        align-items: flex-start;
       }
 
-      .muted {
-        color: var(--p-muted);
-        font-size: 0.875rem;
-      }
-
-      .mono {
+      .msg-role {
         font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--p-accent);
+        letter-spacing: 0.02em;
       }
 
-      .metrics {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 0.875rem;
+      .msg-body {
+        width: 100%;
+        color: var(--p-ink);
+        font-size: 0.965rem;
+        line-height: 1.6;
+        word-break: break-word;
       }
 
-      .metric-label {
-        font-size: 0.8125rem;
-        color: var(--p-muted);
+      .msg-body p {
+        margin: 0 0 0.55rem;
+      }
+
+      .msg-body p:last-child {
+        margin-bottom: 0;
+      }
+
+      .msg-body ul {
+        margin: 0.35rem 0 0.6rem;
+        padding-left: 1.25rem;
+      }
+
+      .msg-body li {
         margin-bottom: 0.25rem;
       }
 
-      .metric-value {
-        font-family: var(--font-display);
-        font-size: 1.65rem;
-        letter-spacing: -0.02em;
+      .msg-error {
+        color: var(--p-danger);
       }
 
-      .grid-2 {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem;
-      }
-
-      .insights-list {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.625rem;
-      }
-
-      .insights-list li {
-        padding: 0.625rem 0.75rem;
-        background: var(--p-bg);
+      /* Inline Interactive Expense Receipt inside Chat */
+      .inline-card {
+        width: 100%;
+        margin-top: 0.35rem;
+        background: var(--p-surface);
         border: 1px solid var(--p-line);
-        border-left: 3px solid var(--p-accent);
-        border-radius: var(--r-sm);
-        font-size: 0.9375rem;
+        border-radius: var(--r-md);
+        overflow: hidden;
       }
 
-      .cat-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.625rem;
-      }
-
-      .cat-row {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .cat-head {
+      .inline-card-head {
+        padding: 0.5rem 0.8rem;
+        border-bottom: 1px solid var(--p-line);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--p-muted);
         display: flex;
         justify-content: space-between;
-        font-size: 0.875rem;
-      }
-
-      .bar-track {
-        height: 8px;
-        background: var(--p-bg);
-        border-radius: 999px;
-        overflow: hidden;
-        border: 1px solid var(--p-line);
-      }
-
-      .bar-fill {
-        height: 100%;
-        background: var(--p-accent);
-        border-radius: 999px;
-      }
-
-      .ingest-actions {
-        margin-top: 0.75rem;
-        display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 0.625rem;
       }
 
-      .status-line {
-        margin: 0.625rem 0 0;
+      .inline-row {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr) 122px 84px 28px;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.48rem 0.8rem;
+        border-bottom: 1px solid var(--p-line);
         font-size: 0.875rem;
-        color: var(--p-accent);
       }
 
-      .status-line.error {
+      .inline-row:last-child {
+        border-bottom: none;
+      }
+
+      .inline-date {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        color: var(--p-muted);
+      }
+
+      .inline-item {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .inline-select {
+        background: var(--p-bg);
+        border: 1px solid var(--p-line);
+        border-radius: var(--r-sm);
+        padding: 0.2rem 0.4rem;
+        font-size: 0.8rem;
+        width: 100%;
+      }
+
+      .inline-price {
+        font-family: var(--font-mono);
+        text-align: right;
+        font-size: 0.85rem;
+      }
+
+      .inline-del {
+        background: transparent;
+        border: none;
+        color: var(--p-muted);
+        cursor: pointer;
+        border-radius: var(--r-sm);
+        height: 26px;
+        width: 26px;
+        display: grid;
+        place-items: center;
+      }
+
+      .inline-del:hover {
         color: var(--p-danger);
+        background: rgba(229, 139, 136, 0.12);
+      }
+
+      .pill-warn {
+        display: inline-block;
+        margin-left: 0.35rem;
+        padding: 0.05rem 0.38rem;
+        border-radius: 999px;
+        border: 1px solid var(--p-warn);
+        color: var(--p-warn);
+        font-family: var(--font-mono);
+        font-size: 0.68rem;
+        vertical-align: middle;
+      }
+
+      .msg-meta {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: var(--p-muted);
+      }
+
+      /* Typing dots */
+      .typing {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.35rem 0;
+        color: var(--p-muted);
+        font-size: 0.875rem;
+      }
+
+      .typing span {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--p-accent);
+        opacity: 0.4;
+        animation: pulse 1.2s infinite ease-in-out;
+      }
+
+      .typing span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .typing span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      @keyframes pulse {
+        0%,
+        80%,
+        100% {
+          opacity: 0.25;
+          transform: scale(0.85);
+        }
+        40% {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      /* ---------------- Composer ---------------- */
+      .composer-wrap {
+        flex-shrink: 0;
+        padding: 0.65rem 1rem 1rem;
+        background: linear-gradient(to top, var(--p-bg) 80%, transparent);
+      }
+
+      .composer-inner {
+        max-width: 740px;
+        margin: 0 auto;
+      }
+
+      .composer-box {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.5rem;
+        background: var(--p-surface);
+        border: 1px solid var(--p-line-strong);
+        border-radius: var(--r-lg);
+        padding: 0.5rem 0.55rem;
+        transition: border-color 140ms ease;
+      }
+
+      .composer-box:focus-within {
+        border-color: var(--p-accent);
+      }
+
+      .icon-btn {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-md);
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--p-muted);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .icon-btn:hover:not(:disabled) {
+        color: var(--p-ink);
+        background: var(--p-surface-raised);
+      }
+
+      .composer-input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        resize: none;
+        min-height: 36px;
+        max-height: 160px;
+        padding: 0.42rem 0.25rem;
+        font-size: 0.965rem;
+        line-height: 1.45;
+        color: var(--p-ink);
+      }
+
+      .composer-input::placeholder {
+        color: var(--p-muted);
+      }
+
+      .send-btn {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-md);
+        border: none;
+        background: var(--p-accent);
+        color: var(--p-accent-ink);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: background-color 140ms ease, opacity 140ms ease;
+      }
+
+      .send-btn:hover:not(:disabled) {
+        background: var(--p-accent-hover);
+      }
+
+      .send-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .composer-hint {
+        margin: 0.45rem 0 0;
+        text-align: center;
+        font-size: 0.75rem;
+        color: var(--p-muted);
+      }
+
+      /* ---------------- Telegram Modal ---------------- */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        z-index: 50;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--p-surface);
+        border: 1px solid var(--p-line-strong);
+        border-radius: var(--r-lg);
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+      }
+
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .modal-head h2 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        font-weight: 400;
       }
 
       .telegram-box {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
+        flex-direction: column;
         gap: 0.75rem;
         background: var(--p-bg);
         border: 1px solid var(--p-line);
         border-radius: var(--r-md);
-        padding: 0.875rem 1rem;
+        padding: 0.9rem;
+        font-size: 0.9rem;
       }
 
-      .ask-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-      }
-
-      .ask-row {
-        display: flex;
-        gap: 0.625rem;
-      }
-
-      .ask-row .input {
-        flex: 1;
-      }
-
-      .answer-box {
-        margin-top: 0.875rem;
-        padding: 0.875rem 1rem;
-        background: var(--p-bg);
-        border: 1px solid var(--p-line);
-        border-radius: var(--r-md);
-        white-space: pre-wrap;
-      }
-
-      .tools-badge {
-        margin-top: 0.5rem;
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        color: var(--p-muted);
-      }
-
-      .expense-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.9375rem;
-      }
-
-      .expense-table th,
-      .expense-table td {
-        text-align: left;
-        padding: 0.6rem 0.5rem;
-        border-bottom: 1px solid var(--p-line);
-        vertical-align: middle;
-      }
-
-      .expense-table th {
-        color: var(--p-muted);
-        font-size: 0.8125rem;
-        font-weight: 500;
-      }
-
-      .pill {
-        display: inline-block;
-        padding: 0.15rem 0.45rem;
-        border-radius: 999px;
-        border: 1px solid var(--p-line);
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        color: var(--p-muted);
-      }
-
-      .pill-warn {
-        border-color: var(--p-warn);
-        color: var(--p-warn);
-      }
-
-      @media (max-width: 820px) {
-        .metrics {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+      @media (max-width: 640px) {
+        .topbar {
+          padding: 0 0.75rem;
         }
-        .grid-2 {
+        .brand span:last-child {
+          display: none;
+        }
+        .chips-grid {
           grid-template-columns: 1fr;
         }
-      }
-
-      @media (max-width: 520px) {
-        .ask-row {
-          flex-direction: column;
+        .inline-row {
+          grid-template-columns: minmax(0, 1fr) 110px 72px 26px;
         }
-        .expense-table th:nth-child(3),
-        .expense-table td:nth-child(3) {
+        .inline-date {
           display: none;
         }
       }
     </style>
   </head>
   <body>
-    <main class="app">
-      <header class="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <rect
-                x="2"
-                y="3"
-                width="12"
-                height="10"
-                rx="2"
-                stroke="#f1f1ef"
-                stroke-width="1.35"
-              />
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect
+              x="2"
+              y="3"
+              width="12"
+              height="10"
+              rx="2"
+              stroke="#f1f1ef"
+              stroke-width="1.35"
+            />
+            <path
+              d="M5 7h6M5 9.5h3.5"
+              stroke="#8fa68e"
+              stroke-width="1.35"
+              stroke-linecap="round"
+            />
+          </svg>
+        </span>
+        <span>Expense Agent</span>
+      </div>
+
+      <div class="topbar-actions">
+        <input
+          id="monthPicker"
+          class="month-input"
+          type="month"
+          aria-label="Active month"
+          title="Active month context"
+        />
+        <button id="telegramToggleBtn" class="btn" type="button">
+          Telegram
+        </button>
+        <button id="newChatBtn" class="btn" type="button">New Chat</button>
+        <button id="logout" class="btn" type="button">Log Out</button>
+      </div>
+    </header>
+
+    <main class="chat-scroll" id="chatScroll">
+      <div class="chat-container">
+        <section id="welcomeState" class="welcome">
+          <h1 class="welcome-title">What did you spend or want to check?</h1>
+          <p class="welcome-sub">
+            Type an expense, paste a bank/UPI SMS, attach a CSV statement, or
+            ask about your spending — all in one chat.
+          </p>
+          <div class="chips-grid">
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="Paid Rs 450 for Zomato, Uber auto 120"
+            >
+              <span class="chip-label">LOG EXPENSES</span>
+              "Paid Rs 450 for Zomato, Uber auto 120"
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="Give me my spending summary and insights for this month"
+            >
+              <span class="chip-label">INSIGHTS</span>
+              "Give me my spending summary and insights"
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="Compare this month with last month and explain what changed"
+            >
+              <span class="chip-label">COMPARE</span>
+              "Compare this month with last month"
+            </button>
+            <button
+              class="chip-btn"
+              type="button"
+              data-prompt="How much will I save if I cut Transport by 30%?"
+            >
+              <span class="chip-label">WHAT-IF</span>
+              "How much will I save if I cut Transport by 30%?"
+            </button>
+          </div>
+        </section>
+
+        <section id="messagesList" class="messages hidden" aria-live="polite"></section>
+      </div>
+    </main>
+
+    <footer class="composer-wrap">
+      <div class="composer-inner">
+        <div class="composer-box">
+          <label
+            class="icon-btn"
+            for="csvFileInput"
+            title="Upload bank/UPI CSV statement"
+            aria-label="Upload CSV"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
               <path
-                d="M5 7h6M5 9.5h3.5"
-                stroke="#8fa68e"
-                stroke-width="1.35"
+                d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
+                stroke="currentColor"
+                stroke-width="1.8"
                 stroke-linecap="round"
+                stroke-linejoin="round"
               />
             </svg>
-          </span>
-          <span>Expense Agent</span>
-        </div>
-
-        <div class="topbar-actions">
-          <input id="monthPicker" class="input mono" type="month" aria-label="Select month" />
-          <button id="telegramToggleBtn" class="btn" type="button">
-            Connect Telegram
-          </button>
-          <button id="logout" class="btn" type="button">Log Out</button>
-        </div>
-      </header>
-
-      <section id="telegramPanel" class="card hidden">
-        <h2 class="card-title">Telegram Capture (@OneSigmaBot)</h2>
-        <div id="telegramBody" class="telegram-box"></div>
-      </section>
-
-      <section class="metrics" aria-label="Monthly overview">
-        <div class="card">
-          <div class="metric-label">Total Spent</div>
-          <div id="metricTotal" class="metric-value">0</div>
-        </div>
-        <div class="card">
-          <div class="metric-label">Vs Last Month</div>
-          <div id="metricCompare" class="metric-value">--</div>
-        </div>
-        <div class="card">
-          <div class="metric-label">Projected Month-End</div>
-          <div id="metricForecast" class="metric-value">0</div>
-        </div>
-        <div class="card">
-          <div class="metric-label">Daily Average</div>
-          <div id="metricDaily" class="metric-value">0</div>
-        </div>
-      </section>
-
-      <section class="grid-2">
-        <div class="card">
-          <h2 class="card-title">Agent Insights</h2>
-          <ul id="insightsList" class="insights-list"></ul>
-        </div>
-        <div class="card">
-          <h2 class="card-title">Category Breakdown</h2>
-          <div id="breakdownList" class="cat-list"></div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2 class="card-title">Quick Log or CSV Import</h2>
-        <p class="muted" style="margin-top: 0">
-          Paste daily expenses, bank SMS alerts (e.g.
-          <span class="mono">cab 250, coffee 120</span>), or upload a bank/UPI CSV.
-        </p>
-        <textarea
-          id="ingestText"
-          class="textarea"
-          placeholder="Example: Paid Rs 450 for Zomato, Uber auto 120, groceries 980"
-        ></textarea>
-        <div class="ingest-actions">
-          <button id="ingestTextBtn" class="btn btn-primary" type="button">
-            Log with AI
-          </button>
-          <label class="btn" for="csvFileInput" style="cursor: pointer">
-            Upload CSV
           </label>
-          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
-        </div>
-        <p id="ingestStatus" class="status-line"></p>
-      </section>
-
-      <section class="card">
-        <h2 class="card-title">Ask About Your Spending</h2>
-        <div class="ask-chips">
-          <button
-            class="btn btn-sm ask-chip"
-            type="button"
-            data-q="Where did most of my money go this month?"
-          >
-            Where did most of my money go?
-          </button>
-          <button
-            class="btn btn-sm ask-chip"
-            type="button"
-            data-q="Compare this month with last month and explain what changed."
-          >
-            Compare vs last month
-          </button>
-          <button
-            class="btn btn-sm ask-chip"
-            type="button"
-            data-q="How much will I save if I cut Transport by 30%?"
-          >
-            Cut Transport by 30%
-          </button>
-        </div>
-        <div class="ask-row">
           <input
-            id="askInput"
-            class="input"
-            type="text"
-            placeholder="Ask a question grounded in your saved expenses..."
+            id="csvFileInput"
+            type="file"
+            accept=".csv,text/csv"
+            class="hidden"
           />
-          <button id="askBtn" class="btn btn-primary" type="button">
-            Ask Agent
+
+          <textarea
+            id="chatInput"
+            class="composer-input"
+            rows="1"
+            placeholder="Log an expense (e.g. coffee 120), paste bank SMS, or ask a question..."
+          ></textarea>
+
+          <button
+            id="sendBtn"
+            class="send-btn"
+            type="button"
+            aria-label="Send message"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M5 12h14M13 5l7 7-7 7"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
           </button>
         </div>
-        <div id="askAnswerBox" class="answer-box hidden">
-          <div id="askAnswerText"></div>
-          <div id="askToolsUsed" class="tools-badge"></div>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2 class="card-title">Recent Expenses</h2>
-        <p id="reviewNote" class="muted hidden">
-          Items marked <span class="pill pill-warn">Review</span> had low AI confidence. Changing a category saves a rule for next time.
+        <p class="composer-hint">
+          Paste text or bank SMS, attach a CSV, or ask anything about your expenses.
         </p>
-        <div style="overflow-x: auto">
-          <table class="expense-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Item</th>
-                <th>Source</th>
-                <th>Category</th>
-                <th>Amount</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="expensesList"></tbody>
-          </table>
+      </div>
+    </footer>
+
+    <div id="telegramModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Telegram (@OneSigmaBot)</h2>
+          <button id="telegramCloseBtn" class="icon-btn" type="button" aria-label="Close">
+            ×
+          </button>
         </div>
-      </section>
-    </main>
+        <div id="telegramBody" class="telegram-box"></div>
+      </div>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./authentication.js"></script>
     <script>
       const BACKEND_URL =
-        window.location.port === "50001"
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1"
           ? ""
           : "https://expense-tracking-agent.onrender.com";
       const AUTH_PAGE_URL = "./authentication.html";
@@ -567,25 +801,19 @@
 
       const monthPicker = document.getElementById("monthPicker");
       const telegramToggleBtn = document.getElementById("telegramToggleBtn");
-      const telegramPanel = document.getElementById("telegramPanel");
+      const telegramModal = document.getElementById("telegramModal");
+      const telegramCloseBtn = document.getElementById("telegramCloseBtn");
       const telegramBody = document.getElementById("telegramBody");
-      const metricTotal = document.getElementById("metricTotal");
-      const metricCompare = document.getElementById("metricCompare");
-      const metricForecast = document.getElementById("metricForecast");
-      const metricDaily = document.getElementById("metricDaily");
-      const insightsList = document.getElementById("insightsList");
-      const breakdownList = document.getElementById("breakdownList");
-      const ingestText = document.getElementById("ingestText");
-      const ingestTextBtn = document.getElementById("ingestTextBtn");
+      const newChatBtn = document.getElementById("newChatBtn");
+      const chatScroll = document.getElementById("chatScroll");
+      const welcomeState = document.getElementById("welcomeState");
+      const messagesList = document.getElementById("messagesList");
+      const chatInput = document.getElementById("chatInput");
+      const sendBtn = document.getElementById("sendBtn");
       const csvFileInput = document.getElementById("csvFileInput");
-      const ingestStatus = document.getElementById("ingestStatus");
-      const askInput = document.getElementById("askInput");
-      const askBtn = document.getElementById("askBtn");
-      const askAnswerBox = document.getElementById("askAnswerBox");
-      const askAnswerText = document.getElementById("askAnswerText");
-      const askToolsUsed = document.getElementById("askToolsUsed");
-      const expensesList = document.getElementById("expensesList");
-      const reviewNote = document.getElementById("reviewNote");
+
+      let chatHistory = [];
+      let isBusy = false;
 
       function getCurrentMonthValue() {
         let now = new Date();
@@ -622,111 +850,116 @@
           data = rawText ? JSON.parse(rawText) : {};
         } catch (_) {}
 
+        if (res.status === 401) {
+          window.location.replace(AUTH_PAGE_URL);
+          throw new Error("Session expired.");
+        }
         if (!res.ok) {
           throw new Error(data.error || `Request failed (${res.status}).`);
         }
         return data;
       }
 
-      function setIngestStatus(message, isError = false) {
-        ingestStatus.textContent = message;
-        ingestStatus.classList.toggle("error", isError);
+      function scrollToBottom() {
+        chatScroll.scrollTop = chatScroll.scrollHeight;
       }
 
-      function renderInsights(data) {
-        metricTotal.textContent = Number(data.total || 0).toLocaleString();
-        metricForecast.textContent = Number(
-          data.forecast?.projectedTotal || 0
-        ).toLocaleString();
-        metricDaily.textContent = Number(
-          data.forecast?.dailyAverage || 0
-        ).toLocaleString();
-
-        let pct = data.comparison?.percentChange;
-        if (pct === null || pct === undefined) {
-          metricCompare.textContent = "--";
-        } else {
-          let sign = pct >= 0 ? "+" : "";
-          metricCompare.textContent = `${sign}${pct}%`;
-        }
-
-        insightsList.innerHTML = "";
-        (data.insights || []).forEach((line) => {
-          let li = document.createElement("li");
-          li.textContent = line;
-          insightsList.appendChild(li);
-        });
-
-        breakdownList.innerHTML = "";
-        (data.breakdown || []).forEach((row) => {
-          let wrap = document.createElement("div");
-          wrap.className = "cat-row";
-
-          let head = document.createElement("div");
-          head.className = "cat-head";
-          let label = document.createElement("span");
-          label.textContent = row.category;
-          let value = document.createElement("span");
-          value.className = "mono";
-          value.textContent = `${Number(row.total).toLocaleString()} (${row.percent}%)`;
-          head.append(label, value);
-
-          let track = document.createElement("div");
-          track.className = "bar-track";
-          let fill = document.createElement("div");
-          fill.className = "bar-fill";
-          fill.style.width = `${Math.min(100, Math.max(0, row.percent))}%`;
-          track.appendChild(fill);
-
-          wrap.append(head, track);
-          breakdownList.appendChild(wrap);
-        });
-
-        renderExpensesTable(data.expenses || []);
+      function autoResizeInput() {
+        chatInput.style.height = "auto";
+        chatInput.style.height = `${Math.min(160, chatInput.scrollHeight)}px`;
       }
 
-      function renderExpensesTable(expenses) {
-        expensesList.innerHTML = "";
-        let hasLowConfidence = false;
+      function renderInlineText(container, text) {
+        // Safely parse **bold** spans without innerHTML
+        let parts = text.split(/(\*\*[^*]+\*\*)/g);
+        parts.forEach((part) => {
+          if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+            let strong = document.createElement("strong");
+            strong.textContent = part.slice(2, -2);
+            container.appendChild(strong);
+          } else if (part) {
+            container.appendChild(document.createTextNode(part));
+          }
+        });
+      }
 
-        if (expenses.length === 0) {
-          let tr = document.createElement("tr");
-          let td = document.createElement("td");
-          td.colSpan = 6;
-          td.className = "muted";
-          td.textContent = "No expenses for this month yet.";
-          tr.appendChild(td);
-          expensesList.appendChild(tr);
-          reviewNote.classList.add("hidden");
-          return;
+      function renderFormattedReply(text) {
+        let wrapper = document.createElement("div");
+        wrapper.className = "msg-body";
+
+        let lines = String(text || "").split(/\r?\n/);
+        let currentList = null;
+
+        lines.forEach((rawLine) => {
+          let line = rawLine.trimEnd();
+          let bulletMatch = /^[-*]\s+(.+)$/.exec(line.trim());
+
+          if (bulletMatch) {
+            if (!currentList) {
+              currentList = document.createElement("ul");
+              wrapper.appendChild(currentList);
+            }
+            let li = document.createElement("li");
+            renderInlineText(li, bulletMatch[1]);
+            currentList.appendChild(li);
+          } else {
+            currentList = null;
+            if (line.trim() === "") {
+              return;
+            }
+            let p = document.createElement("p");
+            renderInlineText(p, line);
+            wrapper.appendChild(p);
+          }
+        });
+
+        if (!wrapper.hasChildNodes()) {
+          let p = document.createElement("p");
+          p.textContent = text;
+          wrapper.appendChild(p);
         }
+        return wrapper;
+      }
+
+      function renderExpensesInlineCard(expenses, title) {
+        if (!Array.isArray(expenses) || expenses.length === 0) {
+          return null;
+        }
+
+        let card = document.createElement("div");
+        card.className = "inline-card";
+
+        let head = document.createElement("div");
+        head.className = "inline-card-head";
+        let left = document.createElement("span");
+        left.textContent = title;
+        let right = document.createElement("span");
+        let sum = expenses.reduce((acc, e) => acc + (Number(e.price) || 0), 0);
+        right.textContent = `${expenses.length} item(s) · ${sum.toLocaleString()}`;
+        head.append(left, right);
+        card.appendChild(head);
 
         expenses.forEach((exp) => {
-          let tr = document.createElement("tr");
+          let row = document.createElement("div");
+          row.className = "inline-row";
 
-          let tdDate = document.createElement("td");
-          tdDate.className = "mono muted";
-          tdDate.textContent = exp.expense_date;
+          let dateEl = document.createElement("span");
+          dateEl.className = "inline-date";
+          dateEl.textContent = exp.expense_date || "";
 
-          let tdItem = document.createElement("td");
-          tdItem.textContent = exp.item + " ";
+          let itemEl = document.createElement("span");
+          itemEl.className = "inline-item";
+          itemEl.title = exp.item;
+          itemEl.textContent = exp.item;
           if (Number(exp.confidence) < 0.75) {
-            hasLowConfidence = true;
             let badge = document.createElement("span");
-            badge.className = "pill pill-warn";
+            badge.className = "pill-warn";
             badge.textContent = "Review";
-            tdItem.appendChild(badge);
+            itemEl.appendChild(badge);
           }
 
-          let tdSource = document.createElement("td");
-          let srcPill = document.createElement("span");
-          srcPill.className = "pill";
-          srcPill.textContent = exp.source || "web";
-          tdSource.appendChild(srcPill);
-
-          let tdCat = document.createElement("td");
           let select = document.createElement("select");
-          select.className = "select";
+          select.className = "inline-select";
           CATEGORIES.forEach((cat) => {
             let opt = document.createElement("option");
             opt.value = cat;
@@ -737,6 +970,7 @@
             select.appendChild(opt);
           });
           select.addEventListener("change", async () => {
+            select.disabled = true;
             try {
               await apiRequest(`/api/expenses/${exp.id}`, {
                 method: "PATCH",
@@ -745,51 +979,246 @@
                   saveRule: true,
                 }),
               });
-              setIngestStatus(
-                `Updated "${exp.item}" to ${select.value} and saved rule.`
-              );
-              await loadDashboard();
+              left.textContent = `Saved rule: "${exp.item}" → ${select.value}`;
             } catch (err) {
-              setIngestStatus(err.message, true);
+              left.textContent = err.message;
+            } finally {
+              select.disabled = false;
             }
           });
-          tdCat.appendChild(select);
 
-          let tdPrice = document.createElement("td");
-          tdPrice.className = "mono";
-          tdPrice.textContent = Number(exp.price).toLocaleString();
+          let priceEl = document.createElement("span");
+          priceEl.className = "inline-price";
+          priceEl.textContent = Number(exp.price).toLocaleString();
 
-          let tdDel = document.createElement("td");
           let delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "btn btn-sm";
-          delBtn.textContent = "Delete";
+          delBtn.className = "inline-del";
+          delBtn.title = "Delete expense";
+          delBtn.textContent = "×";
           delBtn.addEventListener("click", async () => {
+            delBtn.disabled = true;
             try {
-              await apiRequest(`/api/expenses/${exp.id}`, { method: "DELETE" });
-              await loadDashboard();
+              await apiRequest(`/api/expenses/${exp.id}`, {
+                method: "DELETE",
+              });
+              row.remove();
             } catch (err) {
-              setIngestStatus(err.message, true);
+              left.textContent = err.message;
+              delBtn.disabled = false;
             }
           });
-          tdDel.appendChild(delBtn);
 
-          tr.append(tdDate, tdItem, tdSource, tdCat, tdPrice, tdDel);
-          expensesList.appendChild(tr);
+          row.append(dateEl, itemEl, select, priceEl, delBtn);
+          card.appendChild(row);
         });
 
-        reviewNote.classList.toggle("hidden", !hasLowConfidence);
+        return card;
       }
 
-      async function loadDashboard() {
+      function ensureChatActive() {
+        welcomeState.classList.add("hidden");
+        messagesList.classList.remove("hidden");
+      }
+
+      function appendUserMessage(text) {
+        ensureChatActive();
+        let wrap = document.createElement("div");
+        wrap.className = "msg msg-user";
+
+        let bubble = document.createElement("div");
+        bubble.className = "msg-bubble";
+        bubble.textContent = text;
+
+        wrap.appendChild(bubble);
+        messagesList.appendChild(wrap);
+        scrollToBottom();
+      }
+
+      function appendTypingIndicator() {
+        ensureChatActive();
+        let wrap = document.createElement("div");
+        wrap.className = "msg msg-assistant";
+
+        let role = document.createElement("div");
+        role.className = "msg-role";
+        role.textContent = "EXPENSE AGENT";
+
+        let dots = document.createElement("div");
+        dots.className = "typing";
+        dots.append(
+          document.createElement("span"),
+          document.createElement("span"),
+          document.createElement("span")
+        );
+
+        wrap.append(role, dots);
+        messagesList.appendChild(wrap);
+        scrollToBottom();
+        return wrap;
+      }
+
+      function appendAssistantMessage({
+        text,
+        expenses = [],
+        cardTitle = "Expenses",
+        meta = "",
+        isError = false,
+      }) {
+        ensureChatActive();
+        let wrap = document.createElement("div");
+        wrap.className = "msg msg-assistant";
+
+        let role = document.createElement("div");
+        role.className = "msg-role";
+        role.textContent = "EXPENSE AGENT";
+        wrap.appendChild(role);
+
+        let body = renderFormattedReply(text);
+        if (isError) {
+          body.classList.add("msg-error");
+        }
+        wrap.appendChild(body);
+
+        let card = renderExpensesInlineCard(expenses, cardTitle);
+        if (card) {
+          wrap.appendChild(card);
+        }
+
+        if (meta) {
+          let metaEl = document.createElement("div");
+          metaEl.className = "msg-meta";
+          metaEl.textContent = meta;
+          wrap.appendChild(metaEl);
+        }
+
+        messagesList.appendChild(wrap);
+        scrollToBottom();
+      }
+
+      function setBusy(busy) {
+        isBusy = busy;
+        sendBtn.disabled = busy;
+        chatInput.disabled = busy;
+      }
+
+      async function sendMessage(overrideText) {
+        if (isBusy) return;
+        let text = (overrideText ?? chatInput.value).trim();
+        if (!text) return;
+
+        if (!overrideText) {
+          chatInput.value = "";
+          autoResizeInput();
+        }
+
+        appendUserMessage(text);
+        setBusy(true);
+        let typingEl = appendTypingIndicator();
+
         try {
           let month = monthPicker.value || getCurrentMonthValue();
-          let data = await apiRequest(
-            `/api/insights?month=${encodeURIComponent(month)}`
-          );
-          renderInsights(data);
+          let data = await apiRequest("/api/ask", {
+            method: "POST",
+            body: JSON.stringify({
+              question: text,
+              month,
+              history: chatHistory.slice(-10),
+            }),
+          });
+
+          typingEl.remove();
+
+          chatHistory.push({ role: "user", text });
+          chatHistory.push({ role: "model", text: data.answer });
+
+          let inlineItems = [];
+          let cardTitle = "Expenses";
+          if (Array.isArray(data.loggedExpenses) && data.loggedExpenses.length > 0) {
+            inlineItems = data.loggedExpenses;
+            cardTitle = "Logged (change category to save rule)";
+          } else if (
+            Array.isArray(data.listedExpenses) &&
+            data.listedExpenses.length > 0
+          ) {
+            inlineItems = data.listedExpenses;
+            cardTitle = `Expenses (${month})`;
+          }
+
+          let metaParts = [];
+          if (data.skippedDuplicates > 0) {
+            metaParts.push(`${data.skippedDuplicates} duplicate(s) skipped`);
+          }
+          if (Array.isArray(data.toolsUsed) && data.toolsUsed.length > 0) {
+            metaParts.push(`tools: ${data.toolsUsed.join(", ")}`);
+          }
+
+          appendAssistantMessage({
+            text: data.answer,
+            expenses: inlineItems,
+            cardTitle,
+            meta: metaParts.join(" · "),
+          });
         } catch (err) {
-          setIngestStatus(err.message, true);
+          typingEl.remove();
+          appendAssistantMessage({
+            text: err.message || "Something went wrong.",
+            isError: true,
+          });
+        } finally {
+          setBusy(false);
+          chatInput.focus();
+        }
+      }
+
+      async function handleCsvUpload(event) {
+        let file = event.target.files?.[0];
+        if (!file || isBusy) return;
+
+        appendUserMessage(`Uploaded CSV: ${file.name}`);
+        setBusy(true);
+        let typingEl = appendTypingIndicator();
+
+        try {
+          let csv = await file.text();
+          let result = await apiRequest("/api/expenses/ingest", {
+            method: "POST",
+            body: JSON.stringify({ csv }),
+          });
+          typingEl.remove();
+
+          let llmNote = result.usedLlm ? "AI assisted" : "0 AI tokens used";
+          let lines = [
+            `Imported **${result.inserted.length}** expense(s) from ${file.name} (${llmNote}).`,
+          ];
+          if (result.skippedDuplicates > 0) {
+            lines.push(`Skipped ${result.skippedDuplicates} duplicate row(s).`);
+          }
+          if (result.needsReview.length > 0) {
+            lines.push(
+              `${result.needsReview.length} item(s) marked Review — pick a category below to remember it for next time.`
+            );
+          }
+
+          let replyText = lines.join("\n");
+          chatHistory.push({ role: "user", text: `Uploaded CSV: ${file.name}` });
+          chatHistory.push({ role: "model", text: replyText });
+
+          appendAssistantMessage({
+            text: replyText,
+            expenses: result.inserted,
+            cardTitle: `Imported from ${file.name}`,
+          });
+        } catch (err) {
+          typingEl.remove();
+          appendAssistantMessage({
+            text: err.message || "Failed to import CSV.",
+            isError: true,
+          });
+        } finally {
+          csvFileInput.value = "";
+          setBusy(false);
+          chatInput.focus();
         }
       }
 
@@ -799,7 +1228,11 @@
           telegramBody.innerHTML = "";
 
           if (status.linked) {
-            telegramToggleBtn.textContent = "Telegram Connected";
+            telegramToggleBtn.innerHTML = "";
+            let dot = document.createElement("span");
+            dot.className = "dot-live";
+            telegramToggleBtn.append(dot, " Telegram");
+
             let info = document.createElement("div");
             info.textContent = status.telegramUsername
               ? `Linked as @${status.telegramUsername}`
@@ -807,7 +1240,7 @@
 
             let unlinkBtn = document.createElement("button");
             unlinkBtn.type = "button";
-            unlinkBtn.className = "btn btn-sm";
+            unlinkBtn.className = "btn";
             unlinkBtn.textContent = "Disconnect";
             unlinkBtn.addEventListener("click", async () => {
               await apiRequest("/api/telegram/link", { method: "DELETE" });
@@ -816,7 +1249,7 @@
 
             telegramBody.append(info, unlinkBtn);
           } else {
-            telegramToggleBtn.textContent = "Connect Telegram";
+            telegramToggleBtn.textContent = "Telegram";
             let info = document.createElement("div");
             info.className = "muted";
             info.textContent =
@@ -824,7 +1257,7 @@
 
             let genBtn = document.createElement("button");
             genBtn.type = "button";
-            genBtn.className = "btn btn-primary btn-sm";
+            genBtn.className = "btn btn-primary";
             genBtn.textContent = "Generate Telegram Link";
             genBtn.addEventListener("click", async () => {
               let linkData = await apiRequest("/api/telegram/link-code", {
@@ -832,7 +1265,6 @@
               });
               telegramBody.innerHTML = "";
 
-              let msg = document.createElement("div");
               let botName = linkData.botUsername || "OneSigmaBot";
               let linkUrl =
                 linkData.deepLink ||
@@ -842,23 +1274,21 @@
               openLink.href = linkUrl;
               openLink.target = "_blank";
               openLink.rel = "noopener noreferrer";
-              openLink.className = "btn btn-primary btn-sm";
+              openLink.className = "btn btn-primary";
               openLink.textContent = `Open @${botName}`;
 
-              let codeText = document.createElement("span");
+              let codeText = document.createElement("div");
               codeText.className = "mono muted";
-              codeText.style.marginLeft = "0.75rem";
+              codeText.style.fontSize = "0.8rem";
               codeText.textContent = `Or send: /start ${linkData.code}`;
-
-              msg.append(openLink, codeText);
 
               let refreshBtn = document.createElement("button");
               refreshBtn.type = "button";
-              refreshBtn.className = "btn btn-sm";
+              refreshBtn.className = "btn";
               refreshBtn.textContent = "Refresh Status";
               refreshBtn.addEventListener("click", loadTelegramStatus);
 
-              telegramBody.append(msg, refreshBtn);
+              telegramBody.append(openLink, codeText, refreshBtn);
             });
 
             telegramBody.append(info, genBtn);
@@ -868,105 +1298,40 @@
         }
       }
 
-      async function handleTextIngest() {
-        let text = ingestText.value.trim();
-        if (!text) {
-          setIngestStatus("Paste some expenses or SMS text first.", true);
-          return;
-        }
-        ingestTextBtn.disabled = true;
-        setIngestStatus("Extracting expenses...");
-        try {
-          let result = await apiRequest("/api/expenses/ingest", {
-            method: "POST",
-            body: JSON.stringify({ text }),
-          });
-          ingestText.value = "";
-          let msg = `Logged ${result.inserted.length} expense(s).`;
-          if (result.skippedDuplicates > 0) {
-            msg += ` Skipped ${result.skippedDuplicates} duplicate(s).`;
-          }
-          if (result.needsReview.length > 0) {
-            msg += ` ${result.needsReview.length} marked for review.`;
-          }
-          setIngestStatus(msg);
-          await loadDashboard();
-        } catch (err) {
-          setIngestStatus(err.message, true);
-        } finally {
-          ingestTextBtn.disabled = false;
-        }
+      function resetChat() {
+        chatHistory = [];
+        messagesList.innerHTML = "";
+        messagesList.classList.add("hidden");
+        welcomeState.classList.remove("hidden");
+        chatInput.focus();
       }
 
-      async function handleCsvUpload(event) {
-        let file = event.target.files?.[0];
-        if (!file) {
-          return;
+      chatInput.addEventListener("input", autoResizeInput);
+      chatInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
         }
-        setIngestStatus(`Reading ${file.name}...`);
-        try {
-          let csv = await file.text();
-          let result = await apiRequest("/api/expenses/ingest", {
-            method: "POST",
-            body: JSON.stringify({ csv }),
-          });
-          let llmNote = result.usedLlm ? " (AI assisted)" : " (0 AI tokens used)";
-          let msg = `Imported ${result.inserted.length} row(s)${llmNote}.`;
-          if (result.skippedDuplicates > 0) {
-            msg += ` Skipped ${result.skippedDuplicates} duplicate(s).`;
-          }
-          setIngestStatus(msg);
-          await loadDashboard();
-        } catch (err) {
-          setIngestStatus(err.message, true);
-        } finally {
-          csvFileInput.value = "";
-        }
-      }
-
-      async function handleAsk(questionText) {
-        let question = (questionText ?? askInput.value).trim();
-        if (!question) {
-          return;
-        }
-        askInput.value = question;
-        askBtn.disabled = true;
-        askAnswerBox.classList.remove("hidden");
-        askAnswerText.textContent = "Checking your expenses...";
-        askToolsUsed.textContent = "";
-
-        try {
-          let month = monthPicker.value || getCurrentMonthValue();
-          let data = await apiRequest("/api/ask", {
-            method: "POST",
-            body: JSON.stringify({ question, month }),
-          });
-          askAnswerText.textContent = data.answer;
-          askToolsUsed.textContent =
-            data.toolsUsed && data.toolsUsed.length > 0
-              ? `Tools called: ${data.toolsUsed.join(", ")}`
-              : "Tools called: none";
-        } catch (err) {
-          askAnswerText.textContent = err.message;
-        } finally {
-          askBtn.disabled = false;
-        }
-      }
-
-      monthPicker.addEventListener("change", loadDashboard);
-      telegramToggleBtn.addEventListener("click", () => {
-        telegramPanel.classList.toggle("hidden");
       });
-      ingestTextBtn.addEventListener("click", handleTextIngest);
+      sendBtn.addEventListener("click", () => sendMessage());
       csvFileInput.addEventListener("change", handleCsvUpload);
-      askBtn.addEventListener("click", () => handleAsk());
-      askInput.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-          handleAsk();
-        }
+      newChatBtn.addEventListener("click", resetChat);
+
+      document.querySelectorAll(".chip-btn").forEach((btn) => {
+        btn.addEventListener("click", () => sendMessage(btn.dataset.prompt));
       });
-      document.querySelectorAll(".ask-chip").forEach((btn) => {
-        btn.addEventListener("click", () => handleAsk(btn.dataset.q));
+
+      telegramToggleBtn.addEventListener("click", () => {
+        telegramModal.classList.remove("hidden");
+        loadTelegramStatus();
+      });
+      telegramCloseBtn.addEventListener("click", () => {
+        telegramModal.classList.add("hidden");
+      });
+      telegramModal.addEventListener("click", (event) => {
+        if (event.target === telegramModal) {
+          telegramModal.classList.add("hidden");
+        }
       });
 
       const hasAuthCallback =
@@ -980,8 +1345,8 @@
         .then(({ data }) => {
           if (data.session) {
             document.body.style.visibility = "visible";
-            loadDashboard();
             loadTelegramStatus();
+            chatInput.focus();
           } else if (!hasAuthCallback && !isOAuthPopup) {
             window.location.replace(AUTH_PAGE_URL);
           } else {

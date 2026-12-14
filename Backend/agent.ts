@@ -17,6 +17,7 @@ import {
   categoryByTotal,
   compareMonthlySpend,
   createUserSupabase,
+  deleteExpense,
   ExpenseRecord,
   ExpenseSource,
   forecastMonthEnd,
@@ -27,7 +28,9 @@ import {
   isValidCategory,
   MerchantRule,
   NewExpenseInput,
+  saveMerchantRule,
   totalExpense,
+  updateExpenseCategory,
   VALID_CATEGORIES,
 } from "./expenses";
 
@@ -733,6 +736,65 @@ agentRouter.get(
 
 const SPENDING_TOOLS: FunctionDeclaration[] = [
   {
+    name: "log_expenses",
+    description:
+      "Save one or more personal expenses from user text or bank/UPI SMS alerts. Ignore salary/credits, balances, OTPs, and self-transfers.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        expenses: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              item: {
+                type: Type.STRING,
+                description: "Short clean merchant or item name",
+              },
+              price: {
+                type: Type.NUMBER,
+                description: "Positive numeric amount",
+              },
+              category: {
+                type: Type.STRING,
+                description: `Strictly one of: ${VALID_CATEGORIES.join(", ")}`,
+              },
+              expense_date: {
+                type: Type.STRING,
+                description: "Date in YYYY-MM-DD format (use today if omitted)",
+              },
+              notes: {
+                type: Type.STRING,
+                description: "Optional short note",
+              },
+              confidence: {
+                type: Type.NUMBER,
+                description: "0 to 1 (< 0.75 if category is a guess)",
+              },
+            },
+            required: ["item", "price", "category", "expense_date", "confidence"],
+          },
+        },
+      },
+      required: ["expenses"],
+    },
+  },
+  {
+    name: "get_spending_insights",
+    description:
+      "Get complete monthly spending insights: total, month-over-month comparison, forecast, category breakdown, biggest expense, and recurring charges.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        month: {
+          type: Type.STRING,
+          description: "Month in YYYY-MM format, e.g. 2026-12",
+        },
+      },
+      required: ["month"],
+    },
+  },
+  {
     name: "get_month_summary",
     description:
       "Get total spending, category breakdown, daily average, and projected month-end spend for a YYYY-MM month.",
@@ -796,16 +858,136 @@ const SPENDING_TOOLS: FunctionDeclaration[] = [
       required: ["month", "category", "reduction_percent"],
     },
   },
+  {
+    name: "update_expense_category",
+    description:
+      "Update the category of an existing expense by ID and optionally remember the merchant rule.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        expense_id: { type: Type.STRING, description: "Expense UUID" },
+        category: {
+          type: Type.STRING,
+          description: `New category: ${VALID_CATEGORIES.join(", ")}`,
+        },
+        save_rule: {
+          type: Type.BOOLEAN,
+          description: "Whether to remember this merchant rule (default true)",
+        },
+      },
+      required: ["expense_id", "category"],
+    },
+  },
+  {
+    name: "delete_expense",
+    description: "Delete an existing expense by ID.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        expense_id: { type: Type.STRING, description: "Expense UUID" },
+      },
+      required: ["expense_id"],
+    },
+  },
 ];
+
+interface AgentRunContext {
+  loggedExpenses: ExpenseRecord[];
+  listedExpenses: ExpenseRecord[];
+  skippedDuplicates: number;
+}
 
 async function runSpendingTool(
   client: SupabaseClient,
   userId: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  ctx: AgentRunContext,
+  defaultMonth?: string
 ): Promise<Record<string, unknown>> {
+  if (name === "log_expenses") {
+    let rawList = Array.isArray(args.expenses) ? args.expenses : [];
+    let userRules = await getMerchantRules(client, userId);
+
+    let toInsert: NewExpenseInput[] = [];
+    for (let entry of rawList) {
+      if (!entry || typeof entry !== "object") continue;
+      let rec = entry as Record<string, unknown>;
+      let item = typeof rec.item === "string" ? rec.item.trim() : "";
+      let price = Number(rec.price);
+      if (!item || Number.isNaN(price) || price <= 0) continue;
+
+      let rawCat = typeof rec.category === "string" ? rec.category : "others";
+      let category: CategoryType = isValidCategory(rawCat) ? rawCat : "others";
+      let confidence = clampConfidence(rec.confidence);
+
+      let ruleMatch = guessCategoryFromRules(item, userRules);
+      if (ruleMatch) {
+        category = ruleMatch;
+        confidence = 1;
+      }
+
+      toInsert.push({
+        item,
+        price: Number(price.toFixed(2)),
+        category,
+        expense_date: cleanDateString(
+          typeof rec.expense_date === "string" ? rec.expense_date : undefined
+        ),
+        notes:
+          typeof rec.notes === "string" && rec.notes.trim()
+            ? rec.notes.trim()
+            : undefined,
+        source: "web",
+        confidence,
+      });
+    }
+
+    let saved = await addExpenses(client, userId, toInsert);
+    ctx.loggedExpenses.push(...saved.inserted);
+    ctx.skippedDuplicates += saved.skippedDuplicates;
+
+    let parts = getMonthParts(defaultMonth);
+    let monthExpenses = await getExpenses(client, userId, parts.monthKey);
+
+    return {
+      insertedCount: saved.inserted.length,
+      skippedDuplicates: saved.skippedDuplicates,
+      needsReviewCount: saved.inserted.filter((e) => e.confidence < 0.75).length,
+      inserted: saved.inserted.map((e) => ({
+        id: e.id,
+        item: e.item,
+        price: e.price,
+        category: e.category,
+        expense_date: e.expense_date,
+        confidence: e.confidence,
+      })),
+      month: parts.monthKey,
+      monthTotal: totalExpense(monthExpenses),
+    };
+  }
+
+  if (name === "get_spending_insights") {
+    let month = typeof args.month === "string" ? args.month : defaultMonth;
+    let parts = getMonthParts(month);
+    let currentExpenses = await getExpenses(client, userId, parts.monthKey);
+    let previousExpenses = await getExpenses(
+      client,
+      userId,
+      parts.previousMonthKey
+    );
+    return buildSpendingInsights({
+      monthKey: parts.monthKey,
+      previousMonthKey: parts.previousMonthKey,
+      year: parts.year,
+      monthNumber: parts.monthNumber,
+      currentExpenses,
+      previousExpenses,
+    });
+  }
+
   if (name === "get_month_summary") {
-    let month = typeof args.month === "string" ? args.month : undefined;
+    let month = typeof args.month === "string" ? args.month : defaultMonth;
     let parts = getMonthParts(month);
     let expenses = await getExpenses(client, userId, parts.monthKey);
     return {
@@ -832,27 +1014,31 @@ async function runSpendingTool(
   }
 
   if (name === "list_expenses") {
-    let parts = getMonthParts(typeof args.month === "string" ? args.month : undefined);
+    let parts = getMonthParts(typeof args.month === "string" ? args.month : defaultMonth);
     let expenses = await getExpenses(client, userId, parts.monthKey);
     let cat = typeof args.category === "string" ? args.category : "";
     if (isValidCategory(cat)) {
       expenses = expenses.filter((e) => e.category === cat);
     }
+    let slice = expenses.slice(0, 40);
+    ctx.listedExpenses = slice;
     return {
       month: parts.monthKey,
       count: expenses.length,
-      items: expenses.slice(0, 40).map((e) => ({
+      items: slice.map((e) => ({
+        id: e.id,
         item: e.item,
         price: e.price,
         category: e.category,
         expense_date: e.expense_date,
         source: e.source,
+        confidence: e.confidence,
       })),
     };
   }
 
   if (name === "simulate_category_cut") {
-    let parts = getMonthParts(typeof args.month === "string" ? args.month : undefined);
+    let parts = getMonthParts(typeof args.month === "string" ? args.month : defaultMonth);
     let cat = typeof args.category === "string" ? args.category : "others";
     let safeCat: CategoryType = isValidCategory(cat) ? cat : "others";
     let pct = Math.min(100, Math.max(1, Number(args.reduction_percent) || 10));
@@ -873,7 +1059,38 @@ async function runSpendingTool(
     };
   }
 
+  if (name === "update_expense_category") {
+    let expenseId = typeof args.expense_id === "string" ? args.expense_id : "";
+    let rawCat = typeof args.category === "string" ? args.category : "";
+    let saveRule = args.save_rule !== false;
+    if (!expenseId || !isValidCategory(rawCat)) {
+      return { error: "Invalid expense_id or category." };
+    }
+    let updated = await updateExpenseCategory(client, userId, expenseId, rawCat);
+    if (!updated) {
+      return { error: "Expense not found." };
+    }
+    if (saveRule) {
+      await saveMerchantRule(client, userId, updated.item, rawCat);
+    }
+    return { updated, savedRule: saveRule };
+  }
+
+  if (name === "delete_expense") {
+    let expenseId = typeof args.expense_id === "string" ? args.expense_id : "";
+    if (!expenseId) {
+      return { error: "Missing expense_id." };
+    }
+    let deleted = await deleteExpense(client, userId, expenseId);
+    return { deleted, expense_id: expenseId };
+  }
+
   return { error: `Unknown tool: ${name}` };
+}
+
+export interface ChatHistoryTurn {
+  role: "user" | "model";
+  text: string;
 }
 
 export async function askSpendingAgent(params: {
@@ -881,33 +1098,59 @@ export async function askSpendingAgent(params: {
   userId: string;
   question: string;
   month?: string;
+  history?: ChatHistoryTurn[];
 }): Promise<{
   answer: string;
   toolsUsed: string[];
   quotaRemaining: number;
+  loggedExpenses: ExpenseRecord[];
+  listedExpenses: ExpenseRecord[];
+  skippedDuplicates: number;
 }> {
-  let { client, userId, question, month } = params;
+  let { client, userId, question, month, history } = params;
   let quota = await checkAiQuota(userId);
   if (!quota.allowed) {
     throw new QuotaExceededError(quota.retryAfterSeconds);
   }
 
+  let today = getTodayDate();
   let { monthKey, previousMonthKey } = getMonthParts(month);
   let systemInstruction = [
-    `You are a concise personal spending analyst.`,
+    `You are Expense Agent, a clean, helpful personal expense tracker and spending analyst.`,
+    `Today's date is ${today}.`,
     `The user is currently viewing month ${monthKey} (previous month is ${previousMonthKey}).`,
-    `Always call the provided tools to read real numbers before answering.`,
-    `Never invent amounts or do arithmetic yourself — rely on the tool outputs.`,
-    `Keep your answer short, specific, and actionable.`,
+    `When the user reports spending, purchases, bills, or pastes bank/UPI SMS alerts, call log_expenses to save them.`,
+    `When the user asks about totals, breakdowns, comparisons, insights, expenses, or savings simulations, call the appropriate tools to read real data first.`,
+    `Never invent amounts or do arithmetic yourself — rely strictly on tool outputs.`,
+    `Keep replies clear, concise, and easy to read.`,
   ].join(" ");
 
-  let contents: Content[] = [
-    {
-      role: "user",
-      parts: [{ text: question }],
-    },
-  ];
+  let contents: Content[] = [];
+  if (Array.isArray(history)) {
+    for (let turn of history.slice(-10)) {
+      if (
+        (turn.role === "user" || turn.role === "model") &&
+        typeof turn.text === "string" &&
+        turn.text.trim()
+      ) {
+        contents.push({
+          role: turn.role,
+          parts: [{ text: turn.text.trim().slice(0, 1500) }],
+        });
+      }
+    }
+  }
+  contents.push({
+    role: "user",
+    parts: [{ text: question }],
+  });
+
   let toolsUsed: string[] = [];
+  let ctx: AgentRunContext = {
+    loggedExpenses: [],
+    listedExpenses: [],
+    skippedDuplicates: 0,
+  };
 
   for (let step = 0; step < 4; step++) {
     let response = await ai.models.generateContent({
@@ -925,6 +1168,9 @@ export async function askSpendingAgent(params: {
         answer: (response.text ?? "").trim() || "No answer generated.",
         toolsUsed,
         quotaRemaining: quota.remaining,
+        loggedExpenses: ctx.loggedExpenses,
+        listedExpenses: ctx.listedExpenses,
+        skippedDuplicates: ctx.skippedDuplicates,
       };
     }
 
@@ -941,7 +1187,14 @@ export async function askSpendingAgent(params: {
       }
       toolsUsed.push(toolName);
       let args = (call.args ?? {}) as Record<string, unknown>;
-      let toolResult = await runSpendingTool(client, userId, toolName, args);
+      let toolResult = await runSpendingTool(
+        client,
+        userId,
+        toolName,
+        args,
+        ctx,
+        monthKey
+      );
       responseParts.push({
         functionResponse: {
           name: toolName,
@@ -960,6 +1213,9 @@ export async function askSpendingAgent(params: {
     answer: "I checked your data, please try asking a more specific question.",
     toolsUsed,
     quotaRemaining: quota.remaining,
+    loggedExpenses: ctx.loggedExpenses,
+    listedExpenses: ctx.listedExpenses,
+    skippedDuplicates: ctx.skippedDuplicates,
   };
 }
 
@@ -974,6 +1230,9 @@ agentRouter.post(
         typeof req.body?.question === "string" ? req.body.question.trim() : "";
       let month =
         typeof req.body?.month === "string" ? req.body.month : undefined;
+      let history = Array.isArray(req.body?.history)
+        ? (req.body.history as ChatHistoryTurn[])
+        : undefined;
 
       if (!question) {
         return res.status(400).json({ error: "Question cannot be empty." });
@@ -982,8 +1241,9 @@ agentRouter.post(
       let result = await askSpendingAgent({
         client,
         userId,
-        question: question.slice(0, 500),
+        question: question.slice(0, MAX_TEXT_LENGTH),
         month,
+        history,
       });
 
       res.setHeader("X-AI-Quota-Remaining", String(result.quotaRemaining));
